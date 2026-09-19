@@ -36,8 +36,9 @@ export default function SettingsPage() {
           <p className="mt-2 text-sm">{JSON.stringify((integ?.docker as object) || { message: "loading" })}</p>
         </Card>
         <Card>
-          <h2 className="font-semibold">Memory & evaluation</h2>
-          <p className="mt-2 text-sm">SQLite + ChromaDB paths and MAX_ITERATIONS are environment-driven. Evaluation scores stay “Not measured” unless an evaluator emits a number.</p>
+          <h2 className="font-semibold">Memory storage</h2>
+          <p className="mt-2 text-sm">MEMORY_STORAGE_MODE=local keeps SQLite and ChromaDB on this machine. Cloud mode is reserved and not claimed as active.</p>
+          <p className="mt-2 text-xs text-muted-foreground">{String(health?.memory_storage_mode || "local")}</p>
         </Card>
         <Card>
           <h2 className="font-semibold">Voice</h2>

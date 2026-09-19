@@ -16,6 +16,7 @@ from app.api.eval_routes import router as eval_router
 from app.api.evaluation import router as memory_router
 from app.api.health import router as health_router
 from app.api.projects import router as projects_router
+from app.api.runtime import router as runtime_router
 from app.api.workflow import router as workflow_router
 from app.config import get_settings
 from app.logging_config import configure_logging
@@ -36,6 +37,9 @@ async def lifespan(_: FastAPI):
     _ = semantic_memory
     _ = workspace_service
     yield
+    from app.runtime.service import runtime_service
+
+    runtime_service.stop_all()
 
 
 app = FastAPI(
@@ -69,6 +73,7 @@ async def unhandled(request: Request, exc: Exception):
 app.include_router(health_router)
 app.include_router(projects_router)
 app.include_router(workflow_router)
+app.include_router(runtime_router)
 app.include_router(memory_router)
 app.include_router(eval_router)
 app.include_router(assistant_router)

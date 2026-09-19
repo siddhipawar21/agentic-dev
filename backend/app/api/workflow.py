@@ -5,12 +5,13 @@ from fastapi import APIRouter, HTTPException
 from sse_starlette.sse import EventSourceResponse
 
 from app.models.db import utcnow
-from app.models.schemas import AgentEventOut, WorkflowRunOut, WorkflowRunRequest
+from app.models.schemas import AgentEventOut, PlanRequest, WorkflowRunOut, WorkflowRunRequest
 from app.services.events import event_bus
 from app.services.workflow import (
     get_project,
     get_run,
     list_runs,
+    list_runs_for_project,
     request_cancel,
     run_events,
     run_outputs,
@@ -36,6 +37,43 @@ def _run_out(r) -> WorkflowRunOut:
         completed_at=r.completed_at,
         created_at=r.created_at or utcnow(),
     )
+
+
+@router.post("/api/workflow/plan")
+def post_plan(body: PlanRequest) -> dict:
+    from app.agents.planner import PlannerAgent
+    from app.graph.scenarios import normalize_scenario
+    from app.config import get_settings
+
+    project = get_project(body.project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    scenario = normalize_scenario(body.demo_scenario)
+    request = (body.user_request or project.requirements or project.description or project.name).strip()
+    plan = PlannerAgent().run(
+        {
+            "user_request": request,
+            "project_id": project.id,
+            "session_id": "",
+            "requirements": project.requirements,
+            "technology_preferences": project.technology_preferences,
+            "evaluation_criteria": project.evaluation_criteria,
+            "demo_scenario": scenario,
+        }
+    )
+    return {
+        "plan": plan,
+        "demo_mode": get_settings().effective_demo_mode or bool(scenario),
+        "demo_scenario": scenario,
+        "identity": ["PLAN", "EXECUTE", "VERIFY", "IMPROVE", "PREVIEW"],
+    }
+
+
+@router.get("/api/projects/{project_id}/runs", response_model=list[WorkflowRunOut])
+def project_runs(project_id: str) -> list[WorkflowRunOut]:
+    if not get_project(project_id):
+        raise HTTPException(404, "Project not found")
+    return [_run_out(r) for r in list_runs_for_project(project_id)]
 
 
 @router.post("/api/workflow/run", response_model=WorkflowRunOut)

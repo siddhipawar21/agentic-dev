@@ -24,6 +24,25 @@ def _out(p) -> ProjectOut:
     )
 
 
+@router.post("/demo/student-api", response_model=ProjectOut)
+def demo_student_api() -> ProjectOut:
+    project = create_project(
+        {
+            "name": "Student Management API",
+            "description": "Built-in demonstration: CRUD students with validation, tests, and a live FastAPI preview.",
+            "requirements": "Create, list, get, update, and delete students with input validation, pytest, and README.",
+            "technology_preferences": "Python, FastAPI, pytest",
+            "evaluation_criteria": "Tests must execute and pass. README required. API must serve /students.",
+            "max_iterations": 3,
+            "user_request": (
+                "Build a Student Management REST API with create, list, get, update, and delete student endpoints, "
+                "input validation, pytest coverage, and a README."
+            ),
+        }
+    )
+    return _out(project)
+
+
 @router.post("", response_model=ProjectOut)
 def post_project(body: ProjectCreate) -> ProjectOut:
     project = create_project(body.model_dump())

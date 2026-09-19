@@ -32,6 +32,9 @@ export default function ProjectsPage() {
             <p className="mt-1 text-sm text-muted-foreground">{p.description || p.requirements || "No description"}</p>
             <p className="mt-3 font-mono text-xs text-muted-foreground">{p.id}</p>
             <div className="mt-4 flex gap-2">
+              <Button asChild size="sm">
+                <Link href={`/projects/${p.id}`}>History</Link>
+              </Button>
               <Button asChild size="sm" variant="outline">
                 <Link href={`/files/${p.id}`}>Files</Link>
               </Button>

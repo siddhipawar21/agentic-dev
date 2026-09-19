@@ -46,7 +46,7 @@ export default function DashboardPage() {
             <Link href="/projects/new">New run</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/runs">Run history</Link>
+            <Link href="/projects/new">Try Student API demo</Link>
           </Button>
         </div>
       </div>

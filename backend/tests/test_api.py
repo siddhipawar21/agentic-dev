@@ -5,6 +5,8 @@ def test_health_starts_without_api_key(client):
     assert body["status"] == "ok"
     assert body["demo_mode"] is True
     assert body["llm_configured"] is False
+    assert body["memory_storage_mode"] == "local"
+    assert body["sqlite_connected"] is True
     assert "not configured" in body["llm_message"].lower() or "DEMO" in body["llm_message"]
 
 

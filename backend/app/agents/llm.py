@@ -12,20 +12,23 @@ logger = logging.getLogger(__name__)
 PLANNER_SYSTEM = """You are the Planner Agent in a multi-agent software development system.
 Analyze the user request and return ONLY valid JSON with keys:
 project_goal, requirements (list), tasks (list of {id, title, description, owner}),
-dependencies (list), technical_notes (list), expected_output (string).
-Do not write implementation code."""
+dependencies (list), technical_notes (list), expected_output (string),
+creation_tasks (list of {type, prompt} for optional image/audio/video/document/presentation tools; empty if not needed).
+Owners must be planner, coder, tester, or reviewer. Do not write implementation code.
+If the user asks for a website plus a hero image, include a software task and an image creation_task."""
 
 CODER_SYSTEM = """You are the Coder Agent. You must produce a complete, runnable project as files.
 Return ONLY valid JSON:
 {"files": [{"path": "relative/path.py", "content": "full file contents"}], "notes": []}
 
 Rules:
-- Create a small Python package under src/ plus tests/ and README.md.
+- Create a small Python FastAPI service under src/ plus tests/ and README.md.
+- Include src/records.py domain logic and src/api.py FastAPI CRUD app named `app`.
 - Every path is relative to the project workspace. No absolute paths, no '..'.
 - Include pytest tests that can run with: python -m pytest tests -q
-- Include pytest.ini with pythonpath = . and a requirements.txt listing pytest.
+- Include pytest.ini with pythonpath = . and a requirements.txt listing pytest and fastapi.
 - Put real implementation in file contents. Do not describe code in notes instead of files.
-- Prefer stdlib plus pytest. Do not require network access.
+- Prefer stdlib plus pytest and FastAPI. Do not require network access.
 - If feedback describes failing tests, fix those files."""
 
 TESTER_SYSTEM = """You are the Tester Agent. Summarize executed test results.
@@ -149,9 +152,10 @@ def demo_plan(user: str) -> dict[str, Any]:
         "dependencies": ["T2 depends on T1", "T3 depends on T2"],
         "technical_notes": [
             "DEMO / SIMULATED plan generated without an LLM provider",
-            "Target a stdlib-only Python package so tests can run locally",
+            "Target a FastAPI service plus pytest so the app can be previewed locally",
         ],
-        "expected_output": "A Python package with src/, tests/, README.md, and requirements.txt",
+        "expected_output": "A Python FastAPI package with src/, tests/, README.md, and requirements.txt",
+        "creation_tasks": [],
         "demo_simulated": True,
     }
 
@@ -168,12 +172,20 @@ def demo_coder_files(user: str) -> dict[str, Any]:
                 "content": DEMO_RECORDS_PY,
             },
             {
+                "path": "src/api.py",
+                "content": DEMO_API_PY,
+            },
+            {
                 "path": "tests/test_records.py",
                 "content": DEMO_TESTS_PY,
             },
             {
+                "path": "tests/test_api.py",
+                "content": DEMO_API_TESTS_PY,
+            },
+            {
                 "path": "requirements.txt",
-                "content": "pytest>=8.0.0\n",
+                "content": "pytest>=8.0.0\nfastapi>=0.115.0\nuvicorn>=0.34.0\nhttpx>=0.28.0\n",
             },
             {
                 "path": "pytest.ini",
@@ -185,7 +197,8 @@ def demo_coder_files(user: str) -> dict[str, Any]:
                     "# Generated project (DEMO / SIMULATED)\n\n"
                     "This workspace was produced by the Coder Agent in DEMO MODE.\n\n"
                     f"## Request\n\n{user[:800]}\n\n"
-                    "## Run tests\n\n```bash\npython -m pytest tests -q\n```\n"
+                    "## Run tests\n\n```bash\npython -m pytest tests -q\n```\n\n"
+                    "## Run the API\n\n```bash\npython -m uvicorn src.api:app --host 127.0.0.1 --port 8000\n```\n"
                 ),
             },
         ],
@@ -244,6 +257,18 @@ class StudentStore:
     def list(self) -> List[dict]:
         return [asdict(s) for s in self._items.values()]
 
+    def update(self, student_id: str, name: str | None = None, email: str | None = None) -> Student:
+        student = self.get(student_id)
+        if name is not None:
+            if not name.strip():
+                raise ValueError("name is required")
+            student.name = name
+        if email is not None:
+            if "@" not in email:
+                raise ValueError("email must contain @")
+            student.email = email
+        return student
+
     def delete(self, student_id: str) -> None:
         if student_id not in self._items:
             raise KeyError("student not found")
@@ -278,3 +303,118 @@ def test_delete_missing():
     with pytest.raises(KeyError):
         store.delete("missing")
 '''
+
+DEMO_API_PY = '''from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field
+
+from src.records import Student, StudentStore
+
+app = FastAPI(title="Student Management API", version="1.0.0")
+STORE = StudentStore()
+
+
+class StudentIn(BaseModel):
+    student_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    email: str = Field(min_length=3)
+
+
+class StudentPatch(BaseModel):
+    name: str | None = None
+    email: str | None = None
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/")
+def root() -> dict:
+    return {"name": "Student Management API", "docs": "/docs", "students": "/students"}
+
+
+@app.get("/students")
+def list_students() -> list[dict]:
+    return STORE.list()
+
+
+@app.post("/students", status_code=201)
+def create_student(body: StudentIn) -> dict:
+    try:
+        student = STORE.add(Student(body.student_id, body.name, body.email))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"student_id": student.student_id, "name": student.name, "email": student.email}
+
+
+@app.get("/students/{student_id}")
+def get_student(student_id: str) -> dict:
+    try:
+        student = STORE.get(student_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="student not found") from exc
+    return {"student_id": student.student_id, "name": student.name, "email": student.email}
+
+
+@app.put("/students/{student_id}")
+def update_student(student_id: str, body: StudentPatch) -> dict:
+    try:
+        student = STORE.update(student_id, name=body.name, email=body.email)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="student not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"student_id": student.student_id, "name": student.name, "email": student.email}
+
+
+@app.delete("/students/{student_id}", status_code=204)
+def delete_student(student_id: str) -> Response:
+    try:
+        STORE.delete(student_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="student not found") from exc
+    return Response(status_code=204)
+'''
+
+DEMO_API_TESTS_PY = '''from fastapi.testclient import TestClient
+from src.api import app, STORE
+from src.records import Student
+
+
+client = TestClient(app)
+
+
+def setup_function():
+    STORE._items.clear()
+
+
+def test_health():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ok"
+
+
+def test_create_and_list_students():
+    res = client.post("/students", json={"student_id": "s1", "name": "Ada Lovelace", "email": "ada@example.com"})
+    assert res.status_code == 201
+    listed = client.get("/students")
+    assert listed.status_code == 200
+    assert any(item["student_id"] == "s1" for item in listed.json())
+
+
+def test_get_update_delete():
+    STORE.add(Student("s9", "Grace", "grace@example.com"))
+    got = client.get("/students/s9")
+    assert got.status_code == 200
+    upd = client.put("/students/s9", json={"name": "Grace Hopper"})
+    assert upd.status_code == 200
+    assert upd.json()["name"] == "Grace Hopper"
+    deleted = client.delete("/students/s9")
+    assert deleted.status_code == 204
+    missing = client.get("/students/s9")
+    assert missing.status_code == 404
+'''
+

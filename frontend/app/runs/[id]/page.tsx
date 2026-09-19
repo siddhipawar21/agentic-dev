@@ -4,31 +4,49 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useWorkflowStream } from "@/hooks/useWorkflowStream";
-import { AgentCards } from "@/components/workflow/agent-cards";
-import { WorkflowGraph } from "@/components/workflow/workflow-graph";
-import { Badge, Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { FileExplorer, CodeViewer } from "@/components/file-explorer";
+import { LivePreviewPanel } from "@/components/live-preview";
 import type { Evaluation, WorkflowRun } from "@/types";
+
+const AGENTS = ["planner", "coder", "tester", "reviewer"] as const;
+
+function agentState(events: { agent?: string; event?: string; status?: string; timestamp?: string }[], name: string) {
+  const related = events.filter((e) => e.agent === name);
+  const last = related.at(-1);
+  const started = related.find((e) => e.status === "RUNNING");
+  const ended = [...related].reverse().find((e) => e.status === "COMPLETED" || e.status === "FAILED" || e.status === "PASS" || e.status === "FAIL");
+  return {
+    status: last?.status || "IDLE",
+    task: last?.event || "waiting",
+    start: started?.timestamp,
+    end: ended?.timestamp,
+  };
+}
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const { events, connected } = useWorkflowStream(id);
   const [run, setRun] = useState<WorkflowRun | null>(null);
-  const [outputs, setOutputs] = useState<Record<string, unknown>>({});
+  const [outputs, setOutputs] = useState<Record<string, Record<string, unknown>>>({});
   const [evals, setEvals] = useState<Evaluation[]>([]);
   const [log, setLog] = useState("");
-  const [files, setFiles] = useState<{ path: string; type: string }[]>([]);
+  const [files, setFiles] = useState<{ path: string; type: string; size: number }[]>([]);
+  const [openFile, setOpenFile] = useState<string>();
+  const [fileBody, setFileBody] = useState("");
+  const [tab, setTab] = useState<"code" | "workflow" | "terminal" | "eval">("code");
   const [error, setError] = useState<string | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
-    let t: ReturnType<typeof setInterval>;
     async function load() {
       try {
         const r = await api.workflow.get(id);
         setRun(r);
         const o = await api.workflow.outputs(id);
-        const map: Record<string, unknown> = {};
+        const map: Record<string, Record<string, unknown>> = {};
         for (const item of o.outputs) map[item.agent] = item.output;
         setOutputs(map);
         const tester = [...o.outputs].reverse().find((x) => x.agent === "tester");
@@ -40,112 +58,137 @@ export default function RunDetailPage() {
       }
     }
     void load();
-    t = setInterval(load, 2500);
+    const t = setInterval(load, 2500);
     return () => clearInterval(t);
   }, [id]);
 
+  useEffect(() => {
+    if (!run || !openFile) return;
+    api.projects.fileContent(run.project_id, openFile).then((f) => setFileBody(f.content)).catch(() => setFileBody(""));
+  }, [openFile, run]);
+
   const active = useMemo(() => events.filter((e) => e.status === "RUNNING").at(-1)?.agent, [events]);
+  const identity = ["PLAN", "EXECUTE", "VERIFY", "IMPROVE", "PREVIEW"];
+  const memEvent = [...events].reverse().find((e) => e.event === "memory_retrieved" && e.status === "COMPLETED");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Live agent workspace</h1>
-          <p className="font-mono text-xs text-muted-foreground">{id}</p>
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
+      <button type="button" className="border-b border-border px-3 py-2 text-left text-xs md:hidden" onClick={() => setNavOpen((v) => !v)}>
+        Agents & navigation
+      </button>
+      <aside className={`${navOpen ? "block" : "hidden"} w-full shrink-0 border-r border-border bg-card/70 md:block md:w-56 lg:w-64`}>
+        <div className="border-b border-border px-3 py-3">
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Agents</p>
+          <p className="mt-1 font-mono text-[10px] text-muted-foreground">{id.slice(0, 8)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <ul className="space-y-1 p-2 text-sm">
+          {AGENTS.map((name) => {
+            const st = agentState(events, name);
+            return (
+              <li key={name} className={`rounded-lg border border-border px-3 py-2 ${active === name ? "bg-muted" : ""}`}>
+                <div className="flex items-center justify-between">
+                  <span className="capitalize">{name}</span>
+                  <Badge tone={st.status === "COMPLETED" || st.status === "PASS" ? "ok" : st.status === "FAILED" || st.status === "FAIL" ? "bad" : "neutral"}>{st.status}</Badge>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">{st.task}</p>
+                <p className="text-[10px] text-muted-foreground">iter {run?.iteration_count ?? 0}</p>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="space-y-2 border-t border-border p-3 text-xs">
+          <a className="block text-muted-foreground hover:text-foreground" href="/memory">Memory</a>
+          <a className="block text-muted-foreground hover:text-foreground" href={`/evaluations/${id}`}>Evaluation</a>
+          {run && <a className="block text-muted-foreground hover:text-foreground" href={`/projects/${run.project_id}`}>Project history</a>}
+        </div>
+      </aside>
+
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+          {identity.map((step, i) => (
+            <span key={step} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="rounded border border-border px-1.5 py-0.5">{step}</span>
+              {i < identity.length - 1 && <span>→</span>}
+            </span>
+          ))}
           {run?.demo_mode || run?.demo_scenario ? <Badge tone="demo">DEMO / SIMULATED</Badge> : <Badge tone="ok">REAL RUN</Badge>}
-          {run?.demo_scenario ? <Badge>{run.demo_scenario.replaceAll("_", " ")}</Badge> : null}
-          {run && (
-            <Badge tone="neutral">
-              Iteration {run.iteration_count}/{run.max_iterations}
-            </Badge>
-          )}
-          <Badge tone={connected ? "ok" : "neutral"}>{connected ? "stream live" : "stream idle"}</Badge>
-          <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>
-            Cancel
-          </Button>
-          {run?.status === "completed" && evals.at(-1)?.status === "PASS" && files.some((f) => f.type === "file") && (
-            <Button asChild size="sm">
-              <a href={api.workflow.artifactUrl(id)}>Download project</a>
+          <Badge>{connected ? "stream live" : "stream idle"}</Badge>
+          {run && <Badge tone="neutral">Iteration {run.iteration_count}/{run.max_iterations}</Badge>}
+          <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>Cancel</Button>
+          {run?.status === "completed" && evals.at(-1)?.status === "PASS" && (
+            <Button asChild size="sm" variant="outline">
+              <a href={api.workflow.artifactUrl(id)}>Download ZIP</a>
             </Button>
           )}
         </div>
-      </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {run?.error_message && <Card className="border-destructive/40">The run reported: {run.error_message}</Card>}
-
-      {events.filter((e) => e.event === "feedback_generated").map((e, i) => (
-        <Card key={`fb-${i}`} className="border-accent/40">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold">Feedback generated</h2>
-            <Badge tone={(e.payload as { demo_simulated?: boolean } | undefined)?.demo_simulated ? "demo" : "neutral"}>
-              {(e.payload as { demo_simulated?: boolean } | undefined)?.demo_simulated ? "DEMO / SIMULATED" : "Feedback"}
-            </Badge>
-            <Badge>Iteration {e.iteration ?? i + 1}</Badge>
+        {error && <p className="px-3 text-sm text-destructive">{error}</p>}
+        {memEvent && (
+          <div className="border-b border-border bg-muted/40 px-3 py-2 text-xs">
+            <p className="font-semibold">Memory Retrieved</p>
+            <p className="text-muted-foreground">
+              SQLite: {(memEvent.payload as { counts?: { episodic?: number } } | undefined)?.counts?.episodic ?? 0} episodic events.
+              ChromaDB: {(memEvent.payload as { counts?: { semantic?: number } } | undefined)?.counts?.semantic ?? 0} semantic hits.
+            </p>
           </div>
-          <p className="mt-2 text-sm">{String((e.payload as { reason?: string } | undefined)?.reason || (e.payload as { summary?: string } | undefined)?.summary || "Evaluation failed; re-entering LangGraph.")}</p>
-        </Card>
-      ))}
-
-      <AgentCards events={events} outputs={outputs} />
-      <WorkflowGraph events={events} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 className="text-sm font-semibold">Execution log</h2>
-          <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-black p-3 font-mono text-[11px] text-emerald-300">
-            {log ? `$ python -m pytest tests -q\n\n${log}` : "No execution log yet. Tester output appears only after pytest actually runs."}
-          </pre>
-        </Card>
-        <Card>
-          <h2 className="text-sm font-semibold">Evaluation iterations</h2>
-          {evals.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Pending — no evaluation stored yet.</p>}
-          <ul className="mt-3 space-y-2 text-sm">
-            {evals.map((ev) => (
-              <li key={ev.id} className="rounded-lg border border-border p-3">
-                <div className="flex justify-between">
-                  <span>Iteration {ev.iteration}</span>
-                  <Badge tone={ev.status === "PASS" ? "ok" : "bad"}>{ev.status}</Badge>
+        )}
+        <div className="flex gap-1 border-b border-border px-2 py-1 text-xs">
+          {(["code", "workflow", "terminal", "eval"] as const).map((t) => (
+            <button key={t} type="button" className={`rounded-md px-2 py-1 ${tab === t ? "bg-muted" : "text-muted-foreground"}`} onClick={() => setTab(t)}>
+              {t === "code" ? "Files / editor" : t === "eval" ? "Evaluation" : t}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          {tab === "code" && (
+            <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[200px_1fr]">
+              <FileExplorer files={files} active={openFile} onOpen={setOpenFile} />
+              <CodeViewer path={openFile} content={fileBody} />
+            </div>
+          )}
+          {tab === "workflow" && (
+            <ol className="h-full space-y-2 overflow-auto p-4 text-sm">
+              {["REQUEST", "MEMORY", "PLANNER", "CODER", "TESTER", "REVIEWER", "EVALUATION"].map((step) => (
+                <li key={step} className={`rounded-lg border px-3 py-2 ${active?.toUpperCase() === step || (step === "EVALUATION" && active === "evaluation") ? "border-foreground/40 bg-muted" : "border-border"}`}>
+                  {step}
+                </li>
+              ))}
+              {events.filter((e) => e.event === "feedback_generated").map((e, i) => (
+                <li key={i} className="rounded-lg border border-amber-700/40 px-3 py-2 text-xs">
+                  FAIL → FEEDBACK → {(e.payload as { reexecution_target?: string } | undefined)?.reexecution_target} re-execution
+                </li>
+              ))}
+            </ol>
+          )}
+          {tab === "terminal" && (
+            <pre className="h-full overflow-auto bg-black p-4 font-mono text-[11px] text-emerald-300">
+              {log ? `$ python -m pytest tests -q\n\n${log}` : "No execution log yet. Tester output appears only after pytest actually runs."}
+            </pre>
+          )}
+          {tab === "eval" && (
+            <div className="h-full space-y-2 overflow-auto p-4 text-sm">
+              {evals.length === 0 && <p className="text-muted-foreground">No evaluation stored yet.</p>}
+              {evals.map((ev) => (
+                <div key={ev.id} className="rounded-lg border border-border p-3">
+                  <div className="flex justify-between">
+                    <span>Iteration {ev.iteration}</span>
+                    <Badge tone={ev.status === "PASS" ? "ok" : "bad"}>{ev.status}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Score: {ev.score === null ? "Not measured" : ev.score}</p>
+                  {ev.failures?.length > 0 && <p className="mt-1 text-xs">{ev.failures.join("; ")}</p>}
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">Score: {ev.score === null ? "Not measured" : ev.score}</p>
-                {ev.demo_simulated && <Badge tone="demo">SIMULATED</Badge>}
-              </li>
-            ))}
-          </ul>
-        </Card>
+              ))}
+              {outputs.reviewer && <pre className="overflow-auto rounded-lg bg-muted p-3 text-[11px]">{JSON.stringify(outputs.reviewer, null, 2).slice(0, 2000)}</pre>}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="hidden h-full w-[min(100%,420px)] shrink-0 lg:block">
+        {run && <LivePreviewPanel projectId={run.project_id} />}
       </div>
-
-      <Card>
-        <h2 className="text-sm font-semibold">Generated files</h2>
-        {files.filter((f) => f.type === "file").length === 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">No files exist on disk yet. A project is not claimed as created until the Coder writes into generated_projects/.</p>
-        )}
-        <ul className="mt-3 columns-2 gap-4 font-mono text-xs">
-          {files.filter((f) => f.type === "file").map((f) => (
-            <li key={f.path}>{f.path}</li>
-          ))}
-        </ul>
-        {run && (
-          <Button asChild className="mt-4" size="sm" variant="outline">
-            <a href={`/files/${run.project_id}`}>Open file explorer</a>
-          </Button>
-        )}
-      </Card>
-
-      <Card>
-        <h2 className="mb-3 text-sm font-semibold">Event timeline</h2>
-        <ol className="max-h-80 space-y-2 overflow-auto text-xs">
-          {events.map((e, i) => (
-            <li key={`${e.event}-${i}`} className="flex gap-3 border-l-2 border-border pl-3">
-              <span className="w-40 shrink-0 font-mono text-muted-foreground">{e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : ""}</span>
-              <span className="font-medium">{e.event}</span>
-              <span className="text-muted-foreground">{e.agent}</span>
-            </li>
-          ))}
-        </ol>
-      </Card>
-      {active && <p className="sr-only">Active agent {active}</p>}
+      <div className="border-t border-border lg:hidden">
+        {run && <div className="h-[420px]"><LivePreviewPanel projectId={run.project_id} /></div>}
+      </div>
     </div>
   );
 }

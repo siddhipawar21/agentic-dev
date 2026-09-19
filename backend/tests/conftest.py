@@ -25,6 +25,9 @@ def test_env(tmp_path_factory):
 
     init_db()
     yield
+    from app.runtime.service import runtime_service
+
+    runtime_service.stop_all()
     get_settings.cache_clear()
 
 

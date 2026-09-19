@@ -19,7 +19,10 @@ function MemoryInner() {
   const [memoryType, setMemoryType] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const [status, setStatus] = useState<Record<string, unknown> | null>(null);
+
   useEffect(() => {
+    api.memoryStatus().then(setStatus).catch(() => setStatus(null));
     api.projects.list().then((list) => {
       setProjects(list);
       if (!projectId && list[0]) setProjectId(list[0].id);
@@ -44,7 +47,23 @@ function MemoryInner() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Memory center</h1>
-        <p className="text-sm text-muted-foreground">SQLite stores chronology. ChromaDB stores meaning. Agents retrieve through one service.</p>
+        <p className="text-sm text-muted-foreground">SQLite stores chronology. ChromaDB stores meaning. Hosting is local unless cloud mode is explicitly enabled.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Mode</p>
+          <p className="mt-1 font-semibold">{String(status?.mode || "local")}</p>
+        </Card>
+        <Card>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">SQLite · episodic</p>
+          <p className="mt-1 font-semibold">{(status?.sqlite as { connected?: boolean } | undefined)?.connected ? "Connected" : "Unknown"}</p>
+          <p className="text-xs text-muted-foreground">Local persistence</p>
+        </Card>
+        <Card>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">ChromaDB · semantic</p>
+          <p className="mt-1 font-semibold">{(status?.chromadb as { connected?: boolean } | undefined)?.connected ? "Connected" : "Unknown"}</p>
+          <p className="text-xs text-muted-foreground">Local persistence</p>
+        </Card>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <form className="flex flex-wrap gap-2" onSubmit={search}>

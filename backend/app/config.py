@@ -38,8 +38,15 @@ class Settings(BaseSettings):
 
     docker_host: str = ""
     docker_sandbox_image: str = "python:3.12-slim"
+    prefer_docker: bool = False
 
-    @field_validator("openai_api_key", "github_token", mode="before")
+    memory_storage_mode: Literal["local", "cloud"] = "local"
+
+    image_api_key: str = ""
+    audio_api_key: str = ""
+    video_api_key: str = ""
+
+    @field_validator("openai_api_key", "github_token", "image_api_key", "audio_api_key", "video_api_key", mode="before")
     @classmethod
     def empty_as_blank(cls, v: object) -> str:
         return "" if v is None else str(v)

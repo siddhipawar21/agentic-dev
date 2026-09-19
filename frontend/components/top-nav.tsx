@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,11 +28,17 @@ const links = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function TopNav({ demo }: { demo?: boolean }) {
+export function TopNav({
+  demo,
+  extra,
+}: {
+  demo?: boolean;
+  extra?: ReactNode;
+}) {
   const path = usePathname();
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-6 px-4">
+      <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-3">
         <Link href="/" className="shrink-0 text-sm font-semibold tracking-tight">
           Aegis Forge
         </Link>
@@ -55,6 +62,7 @@ export function TopNav({ demo }: { demo?: boolean }) {
           })}
         </nav>
         <div className="flex items-center gap-2">
+          {extra}
           {demo ? <Badge tone="demo">Demo</Badge> : <Badge tone="ok">Live LLM</Badge>}
           <ThemeToggle />
           <span className="hidden text-[13px] text-muted-foreground sm:inline">Siddhi</span>

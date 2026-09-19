@@ -46,6 +46,14 @@ class PlannerAgent(BaseAgent):
             plan["demo_simulated"] = True
         plan = annotate_plan_with_memory(plan, memory)
         plan["demo_scenario"] = context.get("demo_scenario") or ""
+        plan["creation_tasks"] = plan.get("creation_tasks") or []
+        if any(k in request.lower() for k in ("hero image", "generate an image", "logo")):
+            if not plan["creation_tasks"]:
+                plan["creation_tasks"] = [{"type": "image", "prompt": request[:400]}]
+        from app.creation.providers import run_creation_tasks
+
+        if plan["creation_tasks"]:
+            plan["creation_results"] = run_creation_tasks(plan["creation_tasks"])
         self.memory.store_memory(
             f"Plan: {plan.get('project_goal')}. Tasks: {plan.get('tasks')}",
             project_id=project_id,

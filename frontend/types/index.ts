@@ -78,4 +78,20 @@ export type Health = {
   llm_configured: boolean;
   llm_message: string;
   version: string;
+  memory_storage_mode?: string;
+  sqlite_connected?: boolean;
+  chroma_connected?: boolean;
+};
+
+export type RuntimeStatus = {
+  state: string;
+  app_type?: string;
+  port?: number | null;
+  health?: string;
+  preview_url?: string | null;
+  logs?: string;
+  error?: string;
+  isolation?: string | null;
+  last_updated?: string | null;
+  demo_simulated?: boolean;
 };

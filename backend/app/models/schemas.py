@@ -133,9 +133,24 @@ class AssistantResponse(BaseModel):
     demo_mode: bool = False
 
 
+class PlanRequest(BaseModel):
+    project_id: str
+    user_request: str | None = None
+    demo_scenario: DemoScenario | str | None = None
+
+
+class RuntimeProbeRequest(BaseModel):
+    method: str = "GET"
+    path: str = "/students"
+    json_body: dict[str, Any] | None = None
+
+
 class HealthOut(BaseModel):
     status: str
     demo_mode: bool
     llm_configured: bool
     llm_message: str
     version: str
+    memory_storage_mode: str = "local"
+    sqlite_connected: bool = True
+    chroma_connected: bool = True

@@ -43,8 +43,15 @@ export const api = {
     fileContent: (id: string, path: string) =>
       req<{ path: string; content: string }>(`/api/projects/${id}/files/content?path=${encodeURIComponent(path)}`),
     downloadUrl: (id: string) => `${API_URL}/api/projects/${id}/download`,
+    runs: (id: string) => req<WorkflowRun[]>(`/api/projects/${id}/runs`),
+    demoStudent: () => req<Project>("/api/projects/demo/student-api", { method: "POST" }),
   },
   workflow: {
+    plan: (body: { project_id: string; user_request?: string; demo_scenario?: string }) =>
+      req<{ plan: Record<string, unknown>; demo_mode: boolean; identity: string[] }>("/api/workflow/plan", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     run: (body: { project_id: string; user_request?: string; max_iterations?: number; demo_scenario?: string }) =>
       req<WorkflowRun>("/api/workflow/run", { method: "POST", body: JSON.stringify(body) }),
     list: () => req<WorkflowRun[]>("/api/workflow"),
@@ -65,6 +72,17 @@ export const api = {
       ),
   },
   evaluation: (runId: string) => req<Evaluation[]>(`/api/evaluation/${runId}`),
+  runtime: {
+    status: (id: string) => req<Record<string, unknown>>(`/api/runtime/${id}`),
+    start: (id: string) => req<Record<string, unknown>>(`/api/runtime/${id}/start`, { method: "POST" }),
+    stop: (id: string) => req<Record<string, unknown>>(`/api/runtime/${id}/stop`, { method: "POST" }),
+    restart: (id: string) => req<Record<string, unknown>>(`/api/runtime/${id}/restart`, { method: "POST" }),
+    logs: (id: string) => req<{ log: string }>(`/api/runtime/${id}/logs`),
+    probe: (id: string, body: { method: string; path: string; json_body?: unknown }) =>
+      req<Record<string, unknown>>(`/api/runtime/${id}/probe`, { method: "POST", body: JSON.stringify(body) }),
+  },
+  memoryStatus: () => req<Record<string, unknown>>("/api/memory/status"),
+  creationTools: () => req<{ tools: Array<{ name: string; configured: boolean; media: string }> }>("/api/creation/tools"),
   assistant: (body: { message: string; project_id?: string; run_id?: string }) =>
     req<{ reply: string; sources: string[]; demo_mode: boolean }>("/api/assistant/chat", {
       method: "POST",

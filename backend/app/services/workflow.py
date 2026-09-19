@@ -82,6 +82,18 @@ def list_runs() -> list[WorkflowRun]:
         db.close()
 
 
+def list_runs_for_project(project_id: str) -> list[WorkflowRun]:
+    db = get_db()
+    try:
+        return list(
+            db.scalars(
+                select(WorkflowRun).where(WorkflowRun.project_id == project_id).order_by(WorkflowRun.created_at.desc())
+            )
+        )
+    finally:
+        db.close()
+
+
 def get_run(run_id: str) -> WorkflowRun | None:
     db = get_db()
     try:
@@ -238,12 +250,25 @@ async def _execute_run(
 
         result = await orchestrator.ainvoke(initial)
         status = result.get("status") or "completed"
+        preview = None
+        eval_status = ((result.get("evaluation_result") or {}).get("status"))
+        if status == "completed" and eval_status == "PASS":
+            try:
+                from app.runtime.service import runtime_service
+
+                preview = runtime_service.start(project.id)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("preview start failed: %s", exc)
+                preview = {"state": "FAILED", "error": str(exc), "demo_simulated": False}
         db = get_db()
         try:
             run = db.get(WorkflowRun, run_id)
             if run:
                 run.status = status
-                run.final_output = result.get("final_output")
+                final = result.get("final_output") or {}
+                if preview:
+                    final = {**final, "runtime": {k: preview.get(k) for k in ("state", "port", "health", "preview_url", "isolation", "error", "app_type")}}
+                run.final_output = final
                 run.iteration_count = int(result.get("iteration_count") or run.iteration_count)
                 run.completed_at = datetime.now(timezone.utc)
                 if result.get("last_error"):

@@ -69,6 +69,7 @@ def _finalize_pass(state: WorkflowState) -> WorkflowState:
         "demo_scenario": state.get("demo_scenario"),
         "artifact_available": bool(on_disk),
         "download_path": f"/api/workflow/{state.get('run_id')}/artifact" if on_disk else None,
+        "preview_path": f"/api/runtime/{state.get('project_id')}/proxy/docs" if on_disk else None,
     }
     return {**state, "status": "completed", "final_output": final}
 

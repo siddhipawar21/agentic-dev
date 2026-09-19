@@ -13,7 +13,7 @@ USER REQUEST
     → retrieve_memory
     → Planner → Coder → Tester → Reviewer
     → Evaluation harness
-    → PASS → final output
+    → PASS → start isolated runtime → live preview
     → FAIL → feedback → targeted re-execution (max iterations)
 ```
 
@@ -22,7 +22,11 @@ Memory (shared interface, not per-agent ad hoc queries):
 - SQLite: sessions, agent events, workflow runs, evaluation results
 - ChromaDB: requirements, decisions, failures, solutions, review notes
 
-Generated code is written only under `generated_projects/<project_id>/`. The Coder Agent creates real files there; the Tester Agent runs allowlisted pytest in that directory; the Reviewer inspects those files; the evaluation harness scores the on-disk project, executed test results, and review. A zip download is offered only after evaluation **PASS** when files exist. The system never claims a project was created, tests passed, or metrics were measured unless that is true.
+After a **PASS**, the platform starts the generated FastAPI app on a loopback port and reverse-proxies it into the right-hand Live Preview. ZIP download remains available as a secondary action.
+
+## Command center UI
+
+Desktop uses a three-column layout on a live run: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system.
 
 ## Technology stack
 

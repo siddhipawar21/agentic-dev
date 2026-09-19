@@ -2,15 +2,25 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.config import get_settings
 from app.memory.episodic import episodic_memory
 from app.memory.semantic import semantic_memory
 
 
 class MemoryService:
-    """Dual-layer retrieval: SQLite episodic + ChromaDB semantic."""
+    """Dual-layer retrieval: SQLite episodic + ChromaDB semantic.
+
+    Agents must use this service rather than touching database internals.
+    """
+
+    def __init__(self) -> None:
+        self.episodic = episodic_memory
+        self.semantic = semantic_memory
 
     def store_memory(self, content: str, **kwargs: Any) -> str:
-        return semantic_memory.store_memory(content, **kwargs)
+        if get_settings().memory_storage_mode == "cloud":
+            raise RuntimeError("Cloud memory mode is not enabled in this academic deployment.")
+        return self.semantic.store_memory(content, **kwargs)
 
     def retrieve_memory(self, memory_id: str) -> dict[str, Any] | None:
         return semantic_memory.retrieve_memory(memory_id)
@@ -68,3 +78,5 @@ class MemoryService:
 
 
 memory_service = MemoryService()
+EpisodicMemoryStore = episodic_memory
+SemanticMemoryStore = semantic_memory

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 const DOCS: Record<string, { title: string; body: string }> = {
   architecture: {
     title: "Architecture",
-    body: `User request → FastAPI → LangGraph orchestrator → Planner → Coder → Tester → Reviewer → Evaluation harness → PASS or FAIL with feedback-driven re-execution.
+    body: `User request → FastAPI → LangGraph orchestrator → Planner → Coder → Tester → Reviewer → Evaluation harness → PASS (start isolated runtime + live preview) or FAIL with feedback-driven re-execution.
 
 Persistent memory sits beside every agent:
 - SQLite episodic (sessions, events, runs, evaluations)
@@ -67,8 +67,9 @@ Production should set APP_ENV=production, DEMO_MODE=false, and restrict CORS_ORI
   },
 };
 
-export default function DocPage({ params }: { params: { slug: string } }) {
-  const doc = DOCS[params.slug];
+export default async function DocPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const doc = DOCS[slug];
   if (!doc) notFound();
   return (
     <Card className="prose prose-invert max-w-none">
