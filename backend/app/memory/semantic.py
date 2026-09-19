@@ -24,6 +24,7 @@ class SemanticMemory:
         )
 
     def reopen(self) -> None:
+        """Re-open the on-disk Chroma collection after a process restart."""
         settings = get_settings()
         settings.chroma_dir.mkdir(parents=True, exist_ok=True)
         self._client = chromadb.PersistentClient(path=str(settings.chroma_dir))
