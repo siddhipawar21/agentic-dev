@@ -123,8 +123,8 @@ export default function NewProjectPage() {
             {SCENARIOS.map((s) => (
               <label
                 key={s.id}
-                className={`cursor-pointer rounded-2xl border p-4 text-sm ${
-                  scenario === s.id ? "border-accent bg-accent/10" : "border-border"
+                className={`cursor-pointer rounded-xl border bg-card/80 p-4 text-sm ${
+                  scenario === s.id ? "border-foreground/40 bg-muted" : "border-border"
                 }`}
               >
                 <input

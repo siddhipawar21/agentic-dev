@@ -20,7 +20,7 @@ export default function DocsIndex() {
       <div className="grid gap-3 md:grid-cols-3">
         {pages.map(([slug, title]) => (
           <Link key={slug} href={`/docs/${slug}`}>
-            <Card className="hover:border-accent/50">
+            <Card className="hover:border-foreground/30">
               <h2 className="font-semibold">{title}</h2>
             </Card>
           </Link>

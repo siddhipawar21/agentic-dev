@@ -11,15 +11,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:opacity-90",
-        accent: "bg-accent text-accent-foreground hover:opacity-90",
-        outline: "border border-border bg-transparent hover:bg-muted",
+        accent: "bg-primary text-primary-foreground hover:opacity-90",
+        outline: "border border-border bg-card/70 hover:bg-muted",
         ghost: "hover:bg-muted",
         destructive: "bg-destructive text-white hover:opacity-90",
       },
       size: {
         default: "h-10 px-4 py-2",
         sm: "h-8 px-3 text-xs",
-        lg: "h-12 px-6",
+        lg: "h-11 px-5",
         icon: "h-10 w-10",
       },
     },

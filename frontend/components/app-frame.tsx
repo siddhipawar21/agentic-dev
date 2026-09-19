@@ -5,6 +5,7 @@ import { Toaster, toast } from "sonner";
 import { ThemeProvider } from "next-themes";
 import { TopNav } from "./top-nav";
 import { AssistantDock } from "./assistant/assistant-dock";
+import { WallpaperScene } from "./wallpaper-scene";
 import { api } from "@/lib/api";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
@@ -27,9 +28,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-      <div className="min-h-screen">
+      <div className="relative min-h-screen">
+        <WallpaperScene />
         <TopNav demo={demo} />
-        <main className="mx-auto max-w-[1400px] px-4 py-8">{children}</main>
+        <main className="relative mx-auto max-w-[1200px] px-4 py-8">{children}</main>
         <AssistantDock />
         <Toaster richColors position="top-right" />
       </div>

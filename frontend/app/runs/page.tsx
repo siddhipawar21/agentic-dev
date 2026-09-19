@@ -26,7 +26,7 @@ export default function RunsPage() {
       <h1 className="text-2xl font-semibold">Runs</h1>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {runs && runs.length === 0 && <Card>No runs yet.</Card>}
-      <div className="overflow-x-auto rounded-2xl border border-border">
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
             <tr>

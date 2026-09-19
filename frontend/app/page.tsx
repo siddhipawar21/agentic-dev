@@ -1,86 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, Brain, GitBranch, ShieldCheck, Workflow } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SystemScene } from "@/components/system-scene";
+import { ArchitectureDiagram } from "@/components/wallpaper-scene";
 
 export default function LandingPage() {
   return (
     <div className="space-y-16">
-      <section className="grid items-center gap-10 lg:grid-cols-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Academic multi-agent platform</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-5xl">Multi-Agent AI Software Development</h1>
-          <p className="mt-4 text-lg text-muted-foreground">Plan. Code. Test. Review. Evaluate.</p>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-            A coordinated team of specialized agents orchestrated by LangGraph, backed by SQLite episodic memory and ChromaDB
-            semantic memory, with a real evaluation harness and controlled re-execution.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild size="lg" variant="accent">
-              <Link href="/projects/new">
-                Start Development <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/docs">Read architecture</Link>
-            </Button>
-          </div>
+      <section className="max-w-2xl pt-6">
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Multi-agent development platform</p>
+        <h1 className="mt-4 text-4xl font-semibold tracking-tight md:text-[2.75rem] md:leading-tight">
+          Plan, implement, test, and evaluate software with a coordinated agent team
+        </h1>
+        <p className="mt-4 text-[15px] leading-7 text-muted-foreground">
+          Submit a request. FastAPI starts a LangGraph run across Planner, Coder, Tester, and Reviewer. Dual memory and an
+          evaluation harness decide pass, fail, and re-execution. Demo mode is labeled; test results come from pytest.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Button asChild size="lg">
+            <Link href="/projects/new">
+              Start development <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <Link href="/dashboard">Open workspace</Link>
+          </Button>
         </div>
-        <SystemScene />
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {[
-          { title: "How it works", text: "Submit a request. FastAPI starts a LangGraph run across four agents.", icon: Workflow },
-          { title: "Persistent memory", text: "Chronology in SQLite. Meaning in ChromaDB. One retrieval interface.", icon: Brain },
-          { title: "Evaluation harness", text: "Syntax, tests, requirements, and review — extensible evaluators.", icon: ShieldCheck },
-          { title: "Workflow", text: "PASS delivers artifacts. FAIL routes feedback to the relevant stage.", icon: GitBranch },
-        ].map((s) => (
-          <Card key={s.title}>
-            <s.icon className="mb-3 h-5 w-5 text-accent" />
-            <h2 className="font-semibold">{s.title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{s.text}</p>
-          </Card>
-        ))}
       </section>
 
       <section>
-        <h2 className="text-2xl font-semibold">Agent architecture</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-4">
-          {["Planner — requirements and tasks", "Coder — workspace files", "Tester — executes pytest", "Reviewer — quality vs plan"].map((t) => (
-            <Card key={t}>
-              <p className="text-sm">{t}</p>
-            </Card>
-          ))}
+        <h2 className="text-sm font-medium text-muted-foreground">Workflow</h2>
+        <div className="mt-3">
+          <ArchitectureDiagram />
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <h3 className="font-semibold">Technology stack</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Python, FastAPI, LangGraph, LangChain, OpenAI, SQLite, ChromaDB, GitHub API, Docker, Git, Next.js, React Three Fiber.</p>
-        </Card>
-        <Card>
-          <h3 className="font-semibold">AI voice assistant</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Browser Web Speech API with a pluggable provider later. Commands never invent run history.</p>
-        </Card>
-        <Card>
-          <h3 className="font-semibold">Security</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Path sandboxing, allowlisted test execution, CORS, rate limits, secrets only via environment variables.</p>
-        </Card>
+      <section className="grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-2">
+        {[
+          { title: "Orchestration", text: "LangGraph sequences retrieve-memory, the four agents, evaluation, and targeted feedback." },
+          { title: "Persistent memory", text: "SQLite stores chronology. ChromaDB stores semantic context. Agents share one retrieval interface." },
+          { title: "Evaluation harness", text: "Syntax, executed tests, requirements, and review. Scores stay “Not measured” unless computed." },
+          { title: "Controls", text: "Sandboxed workspaces, allowlisted pytest, environment-based secrets, CORS and rate limits." },
+        ].map((s) => (
+          <div key={s.title} className="bg-card/95 p-6">
+            <h2 className="text-sm font-semibold">{s.title}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{s.text}</p>
+          </div>
+        ))}
       </section>
 
-      <motion.section initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="glass rounded-3xl p-8">
-        <h2 className="text-2xl font-semibold">Ready to run a development cycle</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Works in DEMO MODE without API keys. Connect OpenAI later through .env.</p>
-        <Button asChild className="mt-4" variant="accent">
-          <Link href="/dashboard">Open command center</Link>
-        </Button>
-      </motion.section>
+      <section className="grid gap-6 md:grid-cols-3">
+        <Card>
+          <h3 className="text-sm font-semibold">Stack</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Python, FastAPI, LangGraph, LangChain, SQLite, ChromaDB, Next.js. OpenAI and GitHub are optional.</p>
+        </Card>
+        <Card>
+          <h3 className="text-sm font-semibold">Assistant</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Chat and optional Web Speech. Answers are grounded in stored runs, not invented events.</p>
+        </Card>
+        <Card>
+          <h3 className="text-sm font-semibold">Configuration</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Starts without API keys in labeled demo mode. Set OPENAI_API_KEY when you want live generation.</p>
+        </Card>
+      </section>
     </div>
   );
 }

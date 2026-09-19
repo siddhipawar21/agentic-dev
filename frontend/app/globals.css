@@ -3,35 +3,35 @@
 @tailwind utilities;
 
 :root {
-  --background: 210 20% 98%;
-  --foreground: 222 47% 11%;
+  --background: 40 12% 97%;
+  --foreground: 220 16% 12%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --muted: 210 20% 94%;
-  --muted-foreground: 215 16% 40%;
-  --accent: 172 42% 40%;
-  --accent-foreground: 0 0% 100%;
-  --border: 214 20% 88%;
-  --ring: 172 42% 36%;
-  --primary: 222 47% 11%;
-  --primary-foreground: 210 20% 98%;
-  --destructive: 0 72% 51%;
+  --card-foreground: 220 16% 12%;
+  --muted: 40 10% 93%;
+  --muted-foreground: 220 8% 38%;
+  --accent: 222 28% 24%;
+  --accent-foreground: 40 20% 98%;
+  --border: 40 10% 86%;
+  --ring: 222 28% 24%;
+  --primary: 222 28% 16%;
+  --primary-foreground: 40 20% 98%;
+  --destructive: 0 62% 46%;
 }
 
 .dark {
-  --background: 222 28% 7%;
-  --foreground: 210 20% 96%;
-  --card: 222 24% 10%;
-  --card-foreground: 210 20% 96%;
-  --muted: 222 18% 14%;
-  --muted-foreground: 215 14% 68%;
-  --accent: 172 48% 42%;
-  --accent-foreground: 222 28% 8%;
-  --border: 222 16% 18%;
-  --ring: 172 48% 42%;
-  --primary: 210 20% 96%;
-  --primary-foreground: 222 28% 8%;
-  --destructive: 0 62% 48%;
+  --background: 220 12% 7%;
+  --foreground: 40 12% 94%;
+  --card: 220 10% 10%;
+  --card-foreground: 40 12% 94%;
+  --muted: 220 8% 14%;
+  --muted-foreground: 220 8% 64%;
+  --accent: 38 18% 82%;
+  --accent-foreground: 220 16% 10%;
+  --border: 220 8% 18%;
+  --ring: 38 18% 82%;
+  --primary: 40 12% 94%;
+  --primary-foreground: 220 16% 10%;
+  --destructive: 0 55% 52%;
 }
 
 html,
@@ -41,21 +41,21 @@ body {
 
 body {
   @apply bg-background text-foreground antialiased;
-  background-image:
-    linear-gradient(to bottom right, hsl(var(--background)), hsl(var(--background))),
-    radial-gradient(1200px 600px at 10% -10%, hsl(var(--accent) / 0.08), transparent 50%),
-    radial-gradient(900px 500px at 100% 0%, hsl(222 47% 20% / 0.08), transparent 45%);
-  background-attachment: fixed;
 }
 
-.dark body {
+.wallpaper-fallback {
+  background-color: hsl(var(--background));
   background-image:
-    radial-gradient(900px 500px at 0% 0%, hsl(172 48% 42% / 0.08), transparent 45%),
-    radial-gradient(800px 400px at 100% 10%, hsl(222 80% 40% / 0.12), transparent 40%);
+    linear-gradient(180deg, hsl(var(--background)) 0%, transparent 42%),
+    radial-gradient(900px 520px at 82% 8%, hsl(220 14% 48% / 0.16), transparent 58%),
+    radial-gradient(700px 420px at 8% 88%, hsl(38 20% 70% / 0.1), transparent 55%),
+    linear-gradient(to right, hsl(var(--foreground) / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--foreground) / 0.035) 1px, transparent 1px);
+  background-size: auto, auto, auto, 48px 48px, 48px 48px;
 }
 
-.glass {
-  @apply border border-border/80 bg-card/80 backdrop-blur-xl shadow-glass;
+.surface {
+  @apply rounded-xl border border-border bg-card/90 shadow-sm;
 }
 
 *:focus-visible {

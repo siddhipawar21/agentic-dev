@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("glass rounded-2xl p-5", className)} {...props} />;
+  return <div className={cn("surface p-5", className)} {...props} />;
 }
 
 export function Badge({
@@ -13,13 +13,13 @@ export function Badge({
 }) {
   const map = {
     neutral: "bg-muted text-muted-foreground",
-    ok: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-    warn: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
-    bad: "bg-red-500/15 text-red-700 dark:text-red-300",
-    demo: "bg-accent/15 text-accent",
+    ok: "bg-emerald-600/10 text-emerald-800 dark:text-emerald-300",
+    warn: "bg-amber-600/10 text-amber-900 dark:text-amber-200",
+    bad: "bg-red-600/10 text-red-800 dark:text-red-300",
+    demo: "border border-border bg-background text-muted-foreground",
   };
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", map[tone])}>
+    <span className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide", map[tone])}>
       {children}
     </span>
   );

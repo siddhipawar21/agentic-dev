@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { SystemFallback } from "@/components/system-scene";
+import { ArchitectureDiagram } from "@/components/wallpaper-scene";
 
 const COPY: Record<string, { title: string; purpose: string; extra: string }> = {
   planner: {
@@ -65,7 +65,7 @@ export default function AgentDetailPage() {
           </div>
         </Card>
       </div>
-      <SystemFallback active={slug} />
+      <ArchitectureDiagram active={slug} />
     </div>
   );
 }

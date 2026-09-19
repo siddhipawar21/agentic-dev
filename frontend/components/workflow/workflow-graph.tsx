@@ -44,7 +44,7 @@ function activeFromEvents(events: StreamEvent[]): string {
 export function WorkflowGraph({ events }: { events: StreamEvent[] }) {
   const active = activeFromEvents(events);
   return (
-    <div className="glass rounded-2xl p-4">
+    <div className="surface p-4">
       <h3 className="mb-4 text-sm font-semibold">Live workflow graph</h3>
       <div className="flex flex-wrap items-center gap-2">
         {NODES.map((n, i) => (
@@ -52,13 +52,13 @@ export function WorkflowGraph({ events }: { events: StreamEvent[] }) {
             <div
               className={cn(
                 "rounded-xl border px-3 py-2 text-xs font-medium",
-                active === n ? "border-accent bg-accent/15 text-accent" : "border-border text-muted-foreground",
+                active === n ? "border-foreground/40 bg-muted text-foreground" : "border-border text-muted-foreground",
               )}
             >
               {n}
             </div>
             {i < NODES.length - 1 && (
-              <span className={cn("h-px w-6 bg-border", active === n && "bg-accent")} aria-hidden />
+              <span className={cn("h-px w-6 bg-border", active === n && "bg-foreground/40")} aria-hidden />
             )}
           </div>
         ))}

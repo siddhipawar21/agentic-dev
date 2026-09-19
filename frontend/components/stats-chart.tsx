@@ -25,7 +25,7 @@ export function StatsChart({ stats }: { stats: Stats | null }) {
           <XAxis dataKey="name" tick={{ fontSize: 11 }} />
           <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
           <Tooltip />
-          <Bar dataKey="value" fill="hsl(var(--accent))" radius={6} />
+          <Bar dataKey="value" fill="hsl(var(--foreground))" fillOpacity={0.72} radius={4} />
         </BarChart>
       </ResponsiveContainer>
     </div>

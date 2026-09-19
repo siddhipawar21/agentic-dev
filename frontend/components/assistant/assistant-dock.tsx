@@ -100,12 +100,12 @@ export function AssistantDock() {
         type="button"
         aria-label="Open AI assistant"
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg"
+        className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-sm"
       >
         <Sparkles className="h-5 w-5" />
       </button>
       {open && (
-        <aside className="fixed bottom-24 right-6 z-50 flex h-[480px] w-[min(100%-2rem,380px)] flex-col rounded-2xl border border-border bg-card shadow-glass">
+        <aside className="fixed bottom-20 right-6 z-50 flex h-[480px] w-[min(100%-2rem,380px)] flex-col rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <p className="text-sm font-semibold">AI Assistant</p>
@@ -126,7 +126,7 @@ export function AssistantDock() {
                 </div>
               </div>
             ))}
-            {listening && <p className="text-xs text-accent">Listening… {transcript}</p>}
+            {listening && <p className="text-xs text-muted-foreground">Listening… {transcript}</p>}
             {busy && <p className="text-xs text-muted-foreground">Thinking from stored facts…</p>}
           </div>
           <form

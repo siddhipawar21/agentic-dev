@@ -42,8 +42,8 @@ export default function AgentsPage() {
       <div className="grid gap-4 md:grid-cols-2">
         {agents.map((a) => (
           <Link key={a.slug} href={`/agents/${a.slug}`}>
-            <Card className="h-full transition hover:border-accent/50">
-              <a.icon className="h-6 w-6 text-accent" />
+            <Card className="h-full transition hover:border-foreground/30">
+              <a.icon className="h-5 w-5 text-muted-foreground" />
               <h2 className="mt-3 text-lg font-semibold">{a.title}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{a.purpose}</p>
               <ul className="mt-3 list-disc pl-4 text-sm text-muted-foreground">

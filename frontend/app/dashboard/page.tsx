@@ -6,8 +6,8 @@ import { api } from "@/lib/api";
 import type { Health, Stats } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { SystemScene } from "@/components/system-scene";
 import { StatsChart } from "@/components/stats-chart";
+import { ArchitectureDiagram } from "@/components/wallpaper-scene";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -34,47 +34,43 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Build software with a team of AI agents</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            FastAPI receives the request. LangGraph coordinates Planner, Coder, Tester, and Reviewer. Dual memory informs each
-            stage. The evaluation harness decides PASS or FAIL with targeted re-execution.
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight">Workspace</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Start a development run, then follow Planner, Coder, Tester, and Reviewer from live backend events. Counters
+            below are stored values, not placeholders.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="accent">
-            <Link href="/projects/new">Start new development run</Link>
+          <Button asChild>
+            <Link href="/projects/new">New run</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/runs">Explore previous runs</Link>
+            <Link href="/runs">Run history</Link>
           </Button>
         </div>
       </div>
 
-      {health && (
-        <div className="flex flex-wrap gap-2">
-          {health.demo_mode ? <Badge tone="demo">DEMO MODE</Badge> : <Badge tone="ok">LIVE LLM</Badge>}
-          <Badge>{health.llm_message}</Badge>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {health && (health.demo_mode ? <Badge tone="demo">Demo mode</Badge> : <Badge tone="ok">Live LLM</Badge>)}
+        {health && <span className="text-xs text-muted-foreground">{health.llm_message}</span>}
+        <ArchitectureDiagram />
+      </div>
       {error && <p className="text-sm text-destructive">Could not load live stats: {error}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {items.map((it) => (
-          <Card key={it.label}>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">{it.label}</p>
-            <p className="mt-2 text-3xl font-semibold">{stats ? it.value : "—"}</p>
-            {!stats && <p className="text-xs text-muted-foreground">No data yet</p>}
+          <Card key={it.label} className="p-4">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{it.label}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums">{stats ? it.value : "—"}</p>
           </Card>
         ))}
       </div>
 
       <Card>
-        <h2 className="mb-3 text-sm font-semibold">Live counters</h2>
+        <h2 className="mb-3 text-sm font-medium">Activity</h2>
         <StatsChart stats={stats} />
       </Card>
-
-      <SystemScene />
     </div>
   );
 }
