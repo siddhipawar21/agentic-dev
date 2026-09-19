@@ -133,8 +133,19 @@ async def coder_node(state: WorkflowState) -> WorkflowState:
         result = coder_agent.run(state)
         _save_output(state["run_id"], "coder", state.get("iteration_count", 0), result)
         for f in result.get("generated_files") or []:
-            await emit(state, "file_created", "coder", payload={"path": f}, status="COMPLETED")
-        await emit(state, "coder_completed", "coder", payload={"files": result.get("generated_files"), "demo_simulated": result.get("demo_simulated")}, status="COMPLETED")
+            await emit(state, "file_created", "coder", payload={"path": f, "on_disk": True}, status="COMPLETED")
+        await emit(
+            state,
+            "coder_completed",
+            "coder",
+            payload={
+                "files": result.get("generated_files"),
+                "files_created": result.get("files_created"),
+                "files_on_disk": result.get("files_on_disk"),
+                "demo_simulated": result.get("demo_simulated"),
+            },
+            status="COMPLETED" if result.get("files_created") else "FAILED",
+        )
         return {**state, "coder_result": result, "generated_files": result.get("generated_files") or []}
     except Exception as exc:  # noqa: BLE001
         await emit(state, "coder_failed", "coder", payload={"error": str(exc)}, status="FAILED")
@@ -158,6 +169,7 @@ async def tester_node(state: WorkflowState) -> WorkflowState:
                 "tests_passed": result.get("tests_passed"),
                 "tests_failed": result.get("tests_failed"),
                 "executed": result.get("executed"),
+                "errors": result.get("errors"),
             },
             status="COMPLETED" if result.get("status") == "PASS" else "FAILED",
         )
@@ -186,10 +198,11 @@ async def evaluation_node(state: WorkflowState) -> WorkflowState:
         return state
     await emit(state, "evaluation_started", "evaluation", status="RUNNING")
     iteration = int(state.get("iteration_count") or 0) + 1
+    on_disk = workspace_service.existing_files(state["project_id"])
     ctx = {
         "user_request": state.get("user_request"),
         "plan": state.get("plan"),
-        "generated_files": state.get("generated_files"),
+        "generated_files": on_disk or state.get("generated_files"),
         "workspace": str(workspace_service.project_dir(state["project_id"])),
         "test_results": state.get("test_results"),
         "review_results": state.get("review_results"),

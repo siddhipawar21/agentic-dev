@@ -69,6 +69,8 @@ def file_content(project_id: str, path: str) -> dict:
 def download(project_id: str):
     if not get_project(project_id):
         raise HTTPException(404, "Project not found")
+    if not workspace_service.has_source_files(project_id):
+        raise HTTPException(404, "No generated files exist on disk for this project")
     dest = workspace_service.project_dir(project_id).parent / f"{project_id}.zip"
     workspace_service.zip_project(project_id, dest)
     return FileResponse(dest, filename=f"{project_id}.zip", media_type="application/zip")

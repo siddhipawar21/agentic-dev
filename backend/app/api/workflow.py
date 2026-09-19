@@ -119,6 +119,27 @@ def cancel(run_id: str) -> dict:
     return {"run_id": run.id, "status": run.status, "cancel_requested": True}
 
 
+@router.get("/api/workflow/{run_id}/artifact")
+def artifact(run_id: str):
+    from fastapi.responses import FileResponse
+
+    from app.memory.episodic import episodic_memory
+    from app.services.workspace import workspace_service
+
+    run = get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    evals = episodic_memory.evaluations_for_run(run_id)
+    latest = evals[-1] if evals else None
+    if run.status != "completed" or latest is None or latest.status != "PASS":
+        raise HTTPException(409, "Archive is available only after a successful evaluation")
+    if not workspace_service.has_source_files(run.project_id):
+        raise HTTPException(404, "No generated files exist on disk")
+    dest = workspace_service.project_dir(run.project_id).parent / f"{run.project_id}.zip"
+    workspace_service.zip_project(run.project_id, dest)
+    return FileResponse(dest, filename=f"project-{run.project_id}.zip", media_type="application/zip")
+
+
 @router.get("/api/workflow/{run_id}/stream")
 async def stream(run_id: str):
     if not get_run(run_id):

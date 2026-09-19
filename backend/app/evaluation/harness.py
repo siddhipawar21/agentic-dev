@@ -12,6 +12,34 @@ class Evaluator(ABC):
         raise NotImplementedError
 
 
+class WorkspaceEvaluator(Evaluator):
+    name = "workspace"
+
+    def evaluate(self, context: dict[str, Any]) -> dict[str, Any]:
+        from pathlib import Path
+
+        workspace = context.get("workspace")
+        files: list[str] = []
+        if workspace:
+            root = Path(workspace)
+            if root.is_dir():
+                files = [
+                    str(p.relative_to(root))
+                    for p in root.rglob("*")
+                    if p.is_file() and ".git" not in p.parts and ".sandbox_home" not in p.parts and "__pycache__" not in p.parts
+                ]
+        named = context.get("generated_files") or []
+        missing = [rel for rel in named if workspace and not (Path(workspace) / rel).is_file()]
+        passed = len(files) > 0 and not missing
+        return {
+            "name": self.name,
+            "passed": passed,
+            "detail": f"{len(files)} files exist on disk" if passed else "Generated project files are missing on disk",
+            "failures": missing or ([] if files else ["No files on disk"]),
+            "score": None,
+        }
+
+
 class SyntaxEvaluator(Evaluator):
     name = "syntax"
 
@@ -121,6 +149,7 @@ class OverallEvaluator(Evaluator):
 class EvaluationHarness:
     def __init__(self, evaluators: list[Evaluator] | None = None) -> None:
         self.evaluators = evaluators or [
+            WorkspaceEvaluator(),
             SyntaxEvaluator(),
             TestEvaluator(),
             RequirementEvaluator(),

@@ -22,7 +22,7 @@ Memory (shared interface, not per-agent ad hoc queries):
 - SQLite: sessions, agent events, workflow runs, evaluation results
 - ChromaDB: requirements, decisions, failures, solutions, review notes
 
-Generated code is written only under `generated_projects/<project_id>/`.
+Generated code is written only under `generated_projects/<project_id>/`. The Coder Agent creates real files there; the Tester Agent runs allowlisted pytest in that directory; the Reviewer inspects those files; the evaluation harness scores the on-disk project, executed test results, and review. A zip download is offered only after evaluation **PASS** when files exist. The system never claims a project was created, tests passed, or metrics were measured unless that is true.
 
 ## Technology stack
 
@@ -156,6 +156,8 @@ Key routes:
 - `POST /api/workflow/run` `GET /api/workflow/{run_id}` `GET /api/workflow/{run_id}/status` `GET /api/workflow/{run_id}/events` `GET /api/workflow/{run_id}/stream` `POST /api/workflow/{run_id}/cancel`
 - `GET /api/memory/{project_id}` `POST /api/memory/search`
 - `GET /api/evaluation/{run_id}`
+- `GET /api/workflow/{run_id}/artifact` (zip; only after completed evaluation PASS with files on disk)
+- `GET /api/projects/{project_id}/download` (zip; 404 if the workspace is empty)
 - `GET /health`
 
 ## Project structure

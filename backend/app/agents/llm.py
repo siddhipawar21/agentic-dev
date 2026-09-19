@@ -15,16 +15,28 @@ project_goal, requirements (list), tasks (list of {id, title, description, owner
 dependencies (list), technical_notes (list), expected_output (string).
 Do not write implementation code."""
 
-CODER_SYSTEM = """You are the Coder Agent. Given a development plan, produce implementation files.
-Return ONLY valid JSON: {"files": [{"path": "relative/path", "content": "..."}], "notes": []}
-Confine work to a small, testable Python project. Include tests under tests/."""
+CODER_SYSTEM = """You are the Coder Agent. You must produce a complete, runnable project as files.
+Return ONLY valid JSON:
+{"files": [{"path": "relative/path.py", "content": "full file contents"}], "notes": []}
+
+Rules:
+- Create a small Python package under src/ plus tests/ and README.md.
+- Every path is relative to the project workspace. No absolute paths, no '..'.
+- Include pytest tests that can run with: python -m pytest tests -q
+- Include pytest.ini with pythonpath = . and a requirements.txt listing pytest.
+- Put real implementation in file contents. Do not describe code in notes instead of files.
+- Prefer stdlib plus pytest. Do not require network access.
+- If feedback describes failing tests, fix those files."""
 
 TESTER_SYSTEM = """You are the Tester Agent. Summarize executed test results.
 Do not invent passing tests. Use only the provided execution log.
 Return JSON: status, tests_run, tests_passed, tests_failed, errors, recommendations, log_excerpt."""
 
-REVIEWER_SYSTEM = """You are the Reviewer Agent. Review plan, files, and test results.
-Return JSON: status (PASS or FAIL), code_quality, issues (list), recommendations (list), follows_plan (bool)."""
+REVIEWER_SYSTEM = """You are the Reviewer Agent. Review the actual generated files and executed test results.
+Return JSON: status (PASS or FAIL), code_quality, issues (list), recommendations (list), follows_plan (bool).
+If files_on_disk is empty, status must be FAIL.
+If tests were not executed and passed, status must be FAIL.
+Do not invent files, tests, or scores."""
 
 
 class LLMProvider:
@@ -76,6 +88,7 @@ class OpenAILLMProvider(LLMProvider):
             api_key=settings.openai_api_key,
             model=settings.model_name,
             temperature=0.2,
+            max_tokens=4096,
         )
         msg = llm.invoke([SystemMessage(content=system), HumanMessage(content=user)])
         usage: dict[str, Any] = {"source": "openai"}
@@ -161,6 +174,10 @@ def demo_coder_files(user: str) -> dict[str, Any]:
             {
                 "path": "requirements.txt",
                 "content": "pytest>=8.0.0\n",
+            },
+            {
+                "path": "pytest.ini",
+                "content": "[pytest]\npythonpath = .\ntestpaths = tests\n",
             },
             {
                 "path": "README.md",

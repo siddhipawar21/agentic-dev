@@ -1,18 +1,11 @@
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from pathlib import Path
+import re
 from typing import Any
 
 from app.agents.base import BaseAgent
+from app.services.sandbox import run_pytest
 from app.services.workspace import workspace_service
-
-
-ALLOWED_TEST_CMDS = (
-    [sys.executable, "-m", "pytest", "tests", "-q", "--tb=short"],
-)
 
 
 class TesterAgent(BaseAgent):
@@ -22,32 +15,55 @@ class TesterAgent(BaseAgent):
         project_id = context["project_id"]
         session_id = context.get("session_id", "")
         root = workspace_service.project_dir(project_id)
-        tests_dir = root / "tests"
         structure = workspace_service.list_tree(project_id)
+        on_disk = workspace_service.existing_files(project_id)
+        has_tests = (root / "tests").exists() or any(
+            p.startswith("test_") or "/test_" in p or p.endswith("_test.py") for p in on_disk
+        )
 
-        if not tests_dir.exists():
+        if not on_disk:
             result = {
                 "status": "FAIL",
                 "tests_run": 0,
                 "tests_passed": 0,
                 "tests_failed": 0,
-                "errors": ["No tests/ directory found in the generated workspace."],
+                "errors": ["No generated files exist on disk. Tests were not executed."],
+                "recommendations": ["Coder must write files into generated_projects/<project_id>/."],
+                "log": "",
+                "executed": False,
+                "project_structure": structure,
+                "agent": self.name,
+                "demo_simulated": False,
+            }
+            self._remember(project_id, session_id, result)
+            return result
+
+        if not has_tests:
+            result = {
+                "status": "FAIL",
+                "tests_run": 0,
+                "tests_passed": 0,
+                "tests_failed": 0,
+                "errors": ["No tests/ directory or test_*.py files found in the generated workspace."],
                 "recommendations": ["Coder should add pytest tests under tests/."],
                 "log": "",
                 "executed": False,
                 "project_structure": structure,
                 "agent": self.name,
+                "demo_simulated": False,
             }
             self._remember(project_id, session_id, result)
             return result
 
-        log, returncode = self._run_pytest(root)
-        counts = _parse_pytest(log, returncode)
-        status = "PASS" if returncode == 0 and counts["tests_failed"] == 0 and counts["tests_run"] > 0 else "FAIL"
+        log, returncode, executed = run_pytest(root)
+        counts = _parse_pytest(log, returncode) if executed else {"tests_run": 0, "tests_passed": 0, "tests_failed": 0}
+        status = "PASS" if executed and returncode == 0 and counts["tests_failed"] == 0 and counts["tests_run"] > 0 else "FAIL"
         errors: list[str] = []
-        if returncode != 0:
+        if not executed:
+            errors.append("pytest was not executed.")
+        elif returncode != 0:
             errors.append("pytest exited with a non-zero status. See execution log.")
-        if counts["tests_run"] == 0:
+        if executed and counts["tests_run"] == 0:
             errors.append("No tests were collected.")
         result = {
             "status": status,
@@ -55,9 +71,9 @@ class TesterAgent(BaseAgent):
             "tests_passed": counts["tests_passed"],
             "tests_failed": counts["tests_failed"],
             "errors": errors,
-            "recommendations": [] if status == "PASS" else ["Fix failing tests before evaluation can pass."],
+            "recommendations": [] if status == "PASS" else ["Fix failing tests; failure log is attached for the Coder."],
             "log": log[-8000:],
-            "executed": True,
+            "executed": executed,
             "project_structure": structure,
             "agent": self.name,
             "demo_simulated": False,
@@ -65,33 +81,9 @@ class TesterAgent(BaseAgent):
         self._remember(project_id, session_id, result)
         return result
 
-    def _run_pytest(self, cwd: Path) -> tuple[str, int]:
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "PYTHONPATH": str(cwd),
-            "PYTHONDONTWRITEBYTECODE": "1",
-            "HOME": os.environ.get("HOME", "/tmp"),
-        }
-        try:
-            proc = subprocess.run(
-                ALLOWED_TEST_CMDS[0],
-                cwd=str(cwd),
-                capture_output=True,
-                text=True,
-                timeout=45,
-                env=env,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return "ERROR: pytest timed out after 45s", 1
-        except OSError as exc:
-            return f"ERROR: could not execute pytest: {exc}", 1
-        out = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
-        return out.strip(), proc.returncode
-
     def _remember(self, project_id: str, session_id: str, result: dict[str, Any]) -> None:
         self.memory.store_memory(
-            f"Test {result['status']}: run={result['tests_run']} passed={result['tests_passed']} failed={result['tests_failed']} errors={result['errors']}",
+            f"Test {result['status']}: executed={result['executed']} run={result['tests_run']} passed={result['tests_passed']} failed={result['tests_failed']} errors={result['errors']}",
             project_id=project_id,
             session_id=session_id,
             agent=self.name,
@@ -101,15 +93,13 @@ class TesterAgent(BaseAgent):
 
 def _parse_pytest(log: str, returncode: int) -> dict[str, int]:
     passed = failed = 0
-    import re
-
     m = re.search(r"(\d+) passed", log)
     if m:
         passed = int(m.group(1))
     m = re.search(r"(\d+) failed", log)
     if m:
         failed = int(m.group(1))
-    if passed == 0 and failed == 0:
-        if returncode == 0 and "passed" in log:
-            passed = 1
+    m = re.search(r"(\d+) error", log)
+    if m and failed == 0 and returncode != 0:
+        failed = int(m.group(1))
     return {"tests_run": passed + failed, "tests_passed": passed, "tests_failed": failed}

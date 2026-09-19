@@ -46,16 +46,29 @@ def _after_eval(state: WorkflowState) -> Literal["pass", "feedback", "end"]:
 
 
 def _finalize_pass(state: WorkflowState) -> WorkflowState:
+    from app.services.workspace import workspace_service
+
+    on_disk = workspace_service.existing_files(state["project_id"]) if state.get("project_id") else []
+    tests = state.get("test_results") or {}
     final = {
         "status": "completed",
         "evaluation": state.get("evaluation_result"),
         "plan": state.get("plan"),
-        "generated_files": state.get("generated_files"),
-        "test_results": state.get("test_results"),
+        "generated_files": on_disk,
+        "files_created": bool(on_disk),
+        "test_results": {
+            "status": tests.get("status"),
+            "executed": tests.get("executed"),
+            "tests_run": tests.get("tests_run"),
+            "tests_passed": tests.get("tests_passed"),
+            "tests_failed": tests.get("tests_failed"),
+        },
         "review_results": state.get("review_results"),
         "iterations": state.get("iteration_count"),
         "demo_mode": state.get("demo_mode"),
         "demo_scenario": state.get("demo_scenario"),
+        "artifact_available": bool(on_disk),
+        "download_path": f"/api/workflow/{state.get('run_id')}/artifact" if on_disk else None,
     }
     return {**state, "status": "completed", "final_output": final}
 

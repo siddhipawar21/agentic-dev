@@ -10,6 +10,23 @@ from app.services.git_svc import git_service
 from app.services.workspace import workspace_service
 
 
+def _normalize_files(raw: Any) -> list[dict[str, str]]:
+    files: list[dict[str, str]] = []
+    if isinstance(raw, list):
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            path = str(item.get("path") or item.get("filename") or "").strip()
+            content = item.get("content")
+            if path and content is not None:
+                files.append({"path": path, "content": str(content)})
+    elif isinstance(raw, dict):
+        for path, content in raw.items():
+            if path and content is not None:
+                files.append({"path": str(path), "content": str(content)})
+    return files
+
+
 class CoderAgent(BaseAgent):
     name = "coder"
 
@@ -25,6 +42,10 @@ class CoderAgent(BaseAgent):
             "user_request": request,
             "plan": plan,
             "feedback": feedback,
+            "test_results": {
+                k: (context.get("test_results") or {}).get(k)
+                for k in ("status", "tests_run", "tests_failed", "errors", "log")
+            },
             "retrieved_memory": memory,
         }
         files: list[dict[str, str]] = []
@@ -32,6 +53,8 @@ class CoderAgent(BaseAgent):
         usage: dict[str, Any] = {}
         scenario = normalize_scenario(str(context.get("demo_scenario") or ""))
         iteration = int(context.get("iteration_count") or 0)
+        real_mode = llm.name != "demo" and not scenario
+
         if scenario:
             generated = coder_files_for_scenario(scenario, iteration, request)
             files = generated["files"]
@@ -43,16 +66,15 @@ class CoderAgent(BaseAgent):
             notes = generated.get("notes") or []
             usage = {"source": "DEMO / SIMULATED"}
         else:
-            raw, usage = llm.complete(CODER_SYSTEM, json.dumps(payload, default=str)[:16000])
+            raw, usage = llm.complete(CODER_SYSTEM, json.dumps(payload, default=str)[:20000])
             try:
                 parsed = parse_json_payload(raw)
-                files = parsed.get("files") or []
+                files = _normalize_files(parsed.get("files"))
                 notes = parsed.get("notes") or []
             except ValueError:
-                generated = demo_coder_files(request)
-                files = generated["files"]
-                notes = ["Coder JSON parse failed; wrote constrained fallback files."]
-                usage = {**usage, "fallback": True}
+                files = []
+                notes = ["Coder did not return valid JSON file payloads. No demo fallback is used in Real Mode."]
+                usage = {**usage, "parse_error": True}
 
         written: list[str] = []
         errors: list[str] = []
@@ -62,9 +84,16 @@ class CoderAgent(BaseAgent):
             if not rel:
                 continue
             try:
-                written.append(workspace_service.write_file(project_id, rel, content))
+                path = workspace_service.write_file(project_id, rel, content)
+                written.append(path)
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{rel}: {exc}")
+
+        on_disk = workspace_service.existing_files(project_id)
+        verified = [p for p in written if p in on_disk]
+        missing = [p for p in written if p not in on_disk]
+        if missing:
+            errors.extend(f"{p}: not found on disk after write" for p in missing)
 
         project_dir = workspace_service.project_dir(project_id)
         try:
@@ -73,19 +102,23 @@ class CoderAgent(BaseAgent):
         except Exception:
             pass
 
+        created = bool(verified)
         result = {
             "agent": self.name,
-            "generated_files": written,
+            "generated_files": verified,
+            "files_on_disk": on_disk,
+            "files_created": created,
+            "workspace": str(project_dir) if created else "",
             "errors": errors,
             "notes": notes,
             "usage": usage,
             "llm_provider": llm.name,
-            "workspace": str(project_dir),
             "demo_simulated": bool(scenario) or llm.name == "demo",
             "demo_scenario": scenario,
+            "real_mode": real_mode,
         }
         self.memory.store_memory(
-            f"Coder wrote files: {written}. Notes: {notes}. Errors: {errors}",
+            f"Coder wrote files: {verified}. On disk: {on_disk}. Errors: {errors}",
             project_id=project_id,
             session_id=session_id,
             agent=self.name,

@@ -50,6 +50,12 @@ def test_successful_run_scenario(client):
     tester = [o for o in client.get(f"/api/workflow/{rid}/outputs").json()["outputs"] if o["agent"] == "tester"]
     assert tester[-1]["output"]["executed"] is True
     assert tester[-1]["output"]["status"] == "PASS"
+    run = client.get(f"/api/workflow/{rid}").json()
+    files = client.get(f"/api/projects/{run['project_id']}/files").json()["files"]
+    assert any(f["path"].endswith("records.py") and f["type"] == "file" for f in files)
+    art = client.get(f"/api/workflow/{rid}/artifact")
+    assert art.status_code == 200
+    assert art.content[:2] == b"PK"
 
 
 def test_test_failure_scenario_reexecutes(client):
@@ -126,3 +132,5 @@ def test_max_iterations_enforced(client):
     assert "reexecution_started" not in [e["event"] for e in events]
     st = client.get(f"/api/workflow/{rid}/status").json()
     assert st["iteration_count"] <= 1
+    art = client.get(f"/api/workflow/{rid}/artifact")
+    assert art.status_code == 409

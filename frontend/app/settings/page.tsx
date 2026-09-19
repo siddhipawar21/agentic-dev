@@ -44,8 +44,13 @@ export default function SettingsPage() {
           <p className="mt-2 text-sm">Browser Web Speech API. Swap in an external STT/TTS provider later without changing the assistant contract.</p>
         </Card>
         <Card>
-          <h2 className="font-semibold">Theme & notifications</h2>
-          <p className="mt-2 text-sm">Use the header toggle. Toasts fire from live workflow events. Keyboard: Ctrl/Cmd+N starts a new project.</p>
+          <h2 className="font-semibold">Real vs demo mode</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Real Mode requires DEMO_MODE=false and OPENAI_API_KEY in the server environment. The Coder then writes files under
+            generated_projects/&lt;id&gt;/, Tester runs pytest in that sandbox, Reviewer reads those files, and Evaluation uses
+            those results. Demo Mode still runs LangGraph but labels simulated LLM text.
+          </p>
+          {health?.demo_mode ? <Badge tone="demo">Currently DEMO MODE</Badge> : <Badge tone="ok">Currently REAL MODE</Badge>}
         </Card>
       </div>
     </div>

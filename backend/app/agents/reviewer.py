@@ -17,53 +17,61 @@ class ReviewerAgent(BaseAgent):
         session_id = context.get("session_id", "")
         plan = context.get("plan") or {}
         tests = context.get("test_results") or {}
-        files = context.get("generated_files") or []
         tree = workspace_service.list_tree(project_id)
+        on_disk = workspace_service.existing_files(project_id)
         snippets: dict[str, str] = {}
-        for rel in files[:12]:
+        for rel in on_disk[:20]:
             try:
-                snippets[rel] = workspace_service.read_file(project_id, rel)[:1500]
+                snippets[rel] = workspace_service.read_file(project_id, rel)[:2000]
             except Exception:
                 continue
         llm = get_llm()
         payload = {
             "plan": plan,
-            "test_results": {k: tests.get(k) for k in ("status", "tests_run", "tests_passed", "tests_failed", "errors")},
-            "files": files,
+            "original_request": context.get("user_request", ""),
+            "test_results": {
+                k: tests.get(k)
+                for k in ("status", "tests_run", "tests_passed", "tests_failed", "errors", "executed", "log")
+            },
+            "files_on_disk": on_disk,
             "tree": tree,
             "snippets": snippets,
         }
-        raw, usage = llm.complete(REVIEWER_SYSTEM, json.dumps(payload, default=str)[:14000])
+        raw, usage = llm.complete(REVIEWER_SYSTEM, json.dumps(payload, default=str)[:16000])
         try:
             review = parse_json_payload(raw)
         except ValueError:
             review = {
-                "status": "FAIL" if tests.get("status") != "PASS" else "PASS",
-                "code_quality": "Reviewer could not parse model JSON; used test status.",
-                "issues": tests.get("errors") or [],
+                "status": "FAIL",
+                "code_quality": "Reviewer could not parse model JSON.",
+                "issues": ["Unstructured reviewer output"],
                 "recommendations": [],
-                "follows_plan": bool(files),
+                "follows_plan": False,
             }
         scenario = normalize_scenario(str(context.get("demo_scenario") or ""))
         forced = reviewer_override(scenario, int(context.get("iteration_count") or 0))
         if forced:
             review.update(forced)
-        elif tests.get("status") != "PASS":
+        if not on_disk:
+            review["status"] = "FAIL"
+            review.setdefault("issues", []).append("No generated files exist on disk to review.")
+        if tests.get("executed") is not True or tests.get("status") != "PASS":
             review["status"] = "FAIL"
             issues = list(review.get("issues") or [])
-            issues.append("Tests did not pass; reviewer cannot approve the implementation.")
+            issues.append("Cannot approve: tests were not executed and passed.")
             review["issues"] = issues
-        if not files:
-            review["status"] = "FAIL"
-            review.setdefault("issues", []).append("No generated files to review.")
+            if tests.get("log"):
+                review.setdefault("recommendations", []).append("See pytest log from the Tester Agent.")
         review["usage"] = usage
         review["llm_provider"] = llm.name
         review["agent"] = self.name
+        review["reviewed_files"] = on_disk
+        review["files_inspected"] = list(snippets.keys())
         if llm.name == "demo" or scenario:
             review["demo_simulated"] = True
         review["demo_scenario"] = scenario
         self.memory.store_memory(
-            f"Review {review.get('status')}: {review.get('issues')} {review.get('recommendations')}",
+            f"Review {review.get('status')}: inspected={on_disk} issues={review.get('issues')}",
             project_id=project_id,
             session_id=session_id,
             agent=self.name,

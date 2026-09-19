@@ -1,3 +1,5 @@
+import pytest
+
 from app.agents.planner import PlannerAgent
 from app.agents.coder import CoderAgent
 from app.agents.tester import TesterAgent
@@ -32,7 +34,12 @@ def test_coder_writes_workspace(tmp_path, monkeypatch):
         }
     )
     assert result["generated_files"]
-    assert result["demo_simulated"] is True
+    assert result["files_created"] is True
+    from app.services.workspace import workspace_service
+
+    on_disk = workspace_service.existing_files("coder-test")
+    assert "src/records.py" in on_disk
+    assert "tests/test_records.py" in on_disk
 
 
 def test_tester_executes_pytest():
@@ -45,6 +52,29 @@ def test_tester_executes_pytest():
     assert result.get("demo_simulated") is False
 
 
+def test_real_mode_coder_does_not_write_demo_fallback(monkeypatch):
+    class FakeLLM:
+        name = "openai"
+
+        def complete(self, system, user):
+            return "Here is code in prose, not JSON files.", {}
+
+    monkeypatch.setattr("app.agents.coder.get_llm", lambda: FakeLLM())
+    result = CoderAgent().run(
+        {
+            "user_request": "Build anything",
+            "project_id": "real-no-fallback",
+            "session_id": "s",
+            "plan": {},
+        }
+    )
+    assert result["files_created"] is False
+    assert result["generated_files"] == []
+    from app.services.workspace import workspace_service
+
+    assert workspace_service.existing_files("real-no-fallback") == []
+
+
 def test_reviewer_structured():
     project_id = "coder-test"
     review = ReviewerAgent().run(
@@ -53,7 +83,7 @@ def test_reviewer_structured():
             "session_id": "s",
             "plan": {"expected_output": "python"},
             "generated_files": ["src/records.py", "tests/test_records.py"],
-            "test_results": {"status": "PASS", "errors": []},
+            "test_results": {"status": "PASS", "executed": True, "errors": []},
         }
     )
     assert review["status"] in {"PASS", "FAIL"}
@@ -83,6 +113,54 @@ def test_evaluation_and_feedback_routing():
     assert should_stop(3, 3, "FAIL", False) is True
     assert should_stop(1, 3, "PASS", False) is True
     assert should_stop(1, 3, "FAIL", True) is True
+
+
+def test_workspace_root_follows_live_settings(tmp_path, monkeypatch):
+    from app.config import get_settings
+    from app.services.sandbox import SandboxError, assert_inside_workspace
+    from app.services.workspace import workspace_service
+
+    monkeypatch.setenv("GENERATED_PROJECTS_PATH", str(tmp_path / "live_ws"))
+    get_settings.cache_clear()
+    try:
+        workspace_service.write_file("iso-1", "src/hello.py", "x = 1\n")
+        assert (tmp_path / "live_ws" / "iso-1" / "src" / "hello.py").is_file()
+        assert "src/hello.py" in workspace_service.existing_files("iso-1")
+        with pytest.raises(SandboxError):
+            assert_inside_workspace(tmp_path / "outside")
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_evaluation_requires_executed_passing_tests(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
+    files = ["src/a.py", "tests/test_a.py", "README.md"]
+    claimed = evaluation_harness.run(
+        {
+            "generated_files": files,
+            "workspace": str(tmp_path),
+            "plan": {"expected_output": "python tests"},
+            "test_results": {"status": "PASS", "executed": False, "tests_run": 1, "tests_passed": 1, "tests_failed": 0},
+            "review_results": {"status": "PASS", "issues": []},
+        }
+    )
+    assert claimed["status"] == "FAIL"
+    assert claimed["score"] is None
+    executed = evaluation_harness.run(
+        {
+            "generated_files": files,
+            "workspace": str(tmp_path),
+            "plan": {"expected_output": "python tests"},
+            "test_results": {"status": "PASS", "executed": True, "tests_run": 1, "tests_passed": 1, "tests_failed": 0},
+            "review_results": {"status": "PASS", "issues": []},
+        }
+    )
+    assert executed["status"] == "PASS"
 
 
 def test_graph_routing():

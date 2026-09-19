@@ -54,6 +54,7 @@ export const api = {
     outputs: (id: string) => req<{ outputs: { agent: string; iteration: number; output: Record<string, unknown> }[] }>(`/api/workflow/${id}/outputs`),
     cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),
     streamUrl: (id: string) => `${API_URL}/api/workflow/${id}/stream`,
+    artifactUrl: (id: string) => `${API_URL}/api/workflow/${id}/artifact`,
   },
   memory: {
     project: (id: string) => req<Record<string, unknown>>(`/api/memory/${id}`),

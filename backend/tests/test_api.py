@@ -34,5 +34,7 @@ def test_project_crud_and_empty_files(client):
     files = client.get(f"/api/projects/{pid}/files")
     assert files.status_code == 200
     assert files.json()["files"] == []
+    empty_dl = client.get(f"/api/projects/{pid}/download")
+    assert empty_dl.status_code == 404
     missing = client.get("/api/projects/does-not-exist")
     assert missing.status_code == 404

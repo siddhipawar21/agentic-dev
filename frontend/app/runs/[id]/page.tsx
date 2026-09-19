@@ -65,6 +65,11 @@ export default function RunDetailPage() {
           <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>
             Cancel
           </Button>
+          {run?.status === "completed" && evals.at(-1)?.status === "PASS" && files.some((f) => f.type === "file") && (
+            <Button asChild size="sm">
+              <a href={api.workflow.artifactUrl(id)}>Download project</a>
+            </Button>
+          )}
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -74,7 +79,9 @@ export default function RunDetailPage() {
         <Card key={`fb-${i}`} className="border-accent/40">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold">Feedback generated</h2>
-            <Badge tone="demo">DEMO / SIMULATED</Badge>
+            <Badge tone={(e.payload as { demo_simulated?: boolean } | undefined)?.demo_simulated ? "demo" : "neutral"}>
+              {(e.payload as { demo_simulated?: boolean } | undefined)?.demo_simulated ? "DEMO / SIMULATED" : "Feedback"}
+            </Badge>
             <Badge>Iteration {e.iteration ?? i + 1}</Badge>
           </div>
           <p className="mt-2 text-sm">{String((e.payload as { reason?: string } | undefined)?.reason || (e.payload as { summary?: string } | undefined)?.summary || "Evaluation failed; re-entering LangGraph.")}</p>
@@ -111,6 +118,9 @@ export default function RunDetailPage() {
 
       <Card>
         <h2 className="text-sm font-semibold">Generated files</h2>
+        {files.filter((f) => f.type === "file").length === 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">No files exist on disk yet. A project is not claimed as created until the Coder writes into generated_projects/.</p>
+        )}
         <ul className="mt-3 columns-2 gap-4 font-mono text-xs">
           {files.filter((f) => f.type === "file").map((f) => (
             <li key={f.path}>{f.path}</li>

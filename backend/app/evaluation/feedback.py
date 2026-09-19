@@ -20,9 +20,16 @@ def build_feedback(
     scenario = normalize_scenario(demo_scenario or evaluation.get("demo_scenario"))
     target, reason = feedback_target(scenario, test_status, review_status, joined)
 
+    details = list(evaluation.get("feedback") or [])
+    log = (test_results or {}).get("log")
+    if log:
+        details.append(str(log)[-2000:])
+
     return {
         "summary": "; ".join(str(f) for f in failures) or "Evaluation failed",
-        "details": evaluation.get("feedback") or [],
+        "details": details,
+        "test_status": test_status,
+        "tests_executed": (test_results or {}).get("executed"),
         "reexecution_target": target,
         "reason": reason,
         "demo_simulated": True if scenario else False,
