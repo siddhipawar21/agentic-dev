@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 
 from app.config import get_settings
-from app.graph.orchestrator import orchestrator
+from app.graph.scenarios import normalize_scenario, seed_memory_scenario
 from app.memory.episodic import episodic_memory
 from app.models.db import AgentEvent, AgentOutput, DevSession, EvaluationResult, Project, WorkflowRun, get_db
 from app.services.events import event_bus
@@ -129,8 +129,14 @@ def request_cancel(run_id: str) -> WorkflowRun | None:
         db.close()
 
 
-async def start_workflow(project: Project, user_request: str | None, max_iterations: int | None) -> WorkflowRun:
+async def start_workflow(
+    project: Project,
+    user_request: str | None,
+    max_iterations: int | None,
+    demo_scenario: str | None = None,
+) -> WorkflowRun:
     settings = get_settings()
+    scenario = normalize_scenario(demo_scenario)
     db = get_db()
     try:
         session = DevSession(
@@ -143,7 +149,8 @@ async def start_workflow(project: Project, user_request: str | None, max_iterati
             project_id=project.id,
             session_id=session.id,
             status="queued",
-            demo_mode=settings.effective_demo_mode,
+            demo_mode=settings.effective_demo_mode or bool(scenario),
+            demo_scenario=scenario,
             max_iterations=max_iterations or project.max_iterations or settings.max_iterations,
         )
         db.add(session)
@@ -153,16 +160,27 @@ async def start_workflow(project: Project, user_request: str | None, max_iterati
         run_id = run.id
         session_id = session.id
         request_text = session.user_request
+        max_iters = run.max_iterations
     finally:
         db.close()
 
+    if scenario == "memory_retrieval":
+        seed_memory_scenario(project.id, session_id, request_text)
+
     import asyncio
 
-    asyncio.create_task(_execute_run(run_id, session_id, project, request_text))
+    asyncio.create_task(_execute_run(run_id, session_id, project, request_text, scenario, max_iters))
     return get_run(run_id)  # type: ignore[return-value]
 
 
-async def _execute_run(run_id: str, session_id: str, project: Project, user_request: str) -> None:
+async def _execute_run(
+    run_id: str,
+    session_id: str,
+    project: Project,
+    user_request: str,
+    demo_scenario: str = "",
+    max_iterations: int | None = None,
+) -> None:
     settings = get_settings()
     db = get_db()
     try:
@@ -183,8 +201,9 @@ async def _execute_run(run_id: str, session_id: str, project: Project, user_requ
         "technology_preferences": project.technology_preferences,
         "evaluation_criteria": project.evaluation_criteria,
         "iteration_count": 0,
-        "max_iterations": project.max_iterations or settings.max_iterations,
-        "demo_mode": settings.effective_demo_mode,
+        "max_iterations": max_iterations or project.max_iterations or settings.max_iterations,
+        "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+        "demo_scenario": demo_scenario,
         "status": "running",
         "skip_to": "planner",
         "reexecution_target": "planner",
@@ -199,9 +218,11 @@ async def _execute_run(run_id: str, session_id: str, project: Project, user_requ
             "run_id": run_id,
             "project_id": project.id,
             "session_id": session_id,
-            "payload": {"demo_mode": settings.effective_demo_mode},
+            "payload": {"demo_mode": settings.effective_demo_mode or bool(demo_scenario), "demo_scenario": demo_scenario},
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "demo_mode": settings.effective_demo_mode,
+            "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+            "demo_scenario": demo_scenario,
+            "demo_simulated": bool(demo_scenario),
         },
     )
     episodic_memory.record_event(
@@ -213,6 +234,8 @@ async def _execute_run(run_id: str, session_id: str, project: Project, user_requ
         status="RUNNING",
     )
     try:
+        from app.graph.orchestrator import orchestrator
+
         result = await orchestrator.ainvoke(initial)
         status = result.get("status") or "completed"
         db = get_db()
@@ -240,7 +263,9 @@ async def _execute_run(run_id: str, session_id: str, project: Project, user_requ
                 "session_id": session_id,
                 "payload": result.get("final_output") or {},
                 "timestamp": datetime.now(timezone.utc).isoformat(),
-                "demo_mode": settings.effective_demo_mode,
+                "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                "demo_scenario": demo_scenario,
+                "demo_simulated": bool(demo_scenario),
             },
         )
         episodic_memory.record_event(
@@ -275,6 +300,8 @@ async def _execute_run(run_id: str, session_id: str, project: Project, user_requ
                 "session_id": session_id,
                 "payload": {"error": "Workflow failed. See developer logs for details."},
                 "timestamp": datetime.now(timezone.utc).isoformat(),
-                "demo_mode": settings.effective_demo_mode,
+                "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                "demo_scenario": demo_scenario,
+                "demo_simulated": bool(demo_scenario),
             },
         )

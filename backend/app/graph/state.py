@@ -26,3 +26,4 @@ class WorkflowState(TypedDict, total=False):
     cancelled: bool
     last_error: str
     skip_to: str
+    demo_scenario: str

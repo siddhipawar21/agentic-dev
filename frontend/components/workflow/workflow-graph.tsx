@@ -13,6 +13,7 @@ const NODES = [
   "Tester",
   "Reviewer",
   "Evaluation",
+  "Feedback",
   "Final Output",
 ];
 
@@ -33,7 +34,7 @@ function activeFromEvents(events: StreamEvent[]): string {
     review_completed: "Reviewer",
     evaluation_started: "Evaluation",
     evaluation_completed: "Evaluation",
-    feedback_generated: "Evaluation",
+    feedback_generated: "Feedback",
     reexecution_started: "LangGraph",
     workflow_completed: "Final Output",
   };

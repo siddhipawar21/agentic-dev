@@ -16,6 +16,7 @@ export type WorkflowRun = {
   session_id: string;
   status: string;
   demo_mode: boolean;
+  demo_scenario?: string;
   iteration_count: number;
   max_iterations: number;
   error_message: string;

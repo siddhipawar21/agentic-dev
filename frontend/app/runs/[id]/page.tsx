@@ -31,7 +31,7 @@ export default function RunDetailPage() {
         const map: Record<string, unknown> = {};
         for (const item of o.outputs) map[item.agent] = item.output;
         setOutputs(map);
-        const tester = o.outputs.find((x) => x.agent === "tester");
+        const tester = [...o.outputs].reverse().find((x) => x.agent === "tester");
         setLog(String((tester?.output as { log?: string } | undefined)?.log || ""));
         setEvals(await api.evaluation(id));
         setFiles((await api.projects.files(r.project_id)).files);
@@ -54,7 +54,13 @@ export default function RunDetailPage() {
           <p className="font-mono text-xs text-muted-foreground">{id}</p>
         </div>
         <div className="flex items-center gap-2">
-          {run?.demo_mode ? <Badge tone="demo">DEMO RUN</Badge> : <Badge tone="ok">REAL RUN</Badge>}
+          {run?.demo_mode || run?.demo_scenario ? <Badge tone="demo">DEMO / SIMULATED</Badge> : <Badge tone="ok">REAL RUN</Badge>}
+          {run?.demo_scenario ? <Badge>{run.demo_scenario.replaceAll("_", " ")}</Badge> : null}
+          {run && (
+            <Badge tone="neutral">
+              Iteration {run.iteration_count}/{run.max_iterations}
+            </Badge>
+          )}
           <Badge tone={connected ? "ok" : "neutral"}>{connected ? "stream live" : "stream idle"}</Badge>
           <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>
             Cancel
@@ -63,6 +69,17 @@ export default function RunDetailPage() {
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {run?.error_message && <Card className="border-destructive/40">The run reported: {run.error_message}</Card>}
+
+      {events.filter((e) => e.event === "feedback_generated").map((e, i) => (
+        <Card key={`fb-${i}`} className="border-accent/40">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold">Feedback generated</h2>
+            <Badge tone="demo">DEMO / SIMULATED</Badge>
+            <Badge>Iteration {e.iteration ?? i + 1}</Badge>
+          </div>
+          <p className="mt-2 text-sm">{String((e.payload as { reason?: string } | undefined)?.reason || (e.payload as { summary?: string } | undefined)?.summary || "Evaluation failed; re-entering LangGraph.")}</p>
+        </Card>
+      ))}
 
       <AgentCards events={events} outputs={outputs} />
       <WorkflowGraph events={events} />

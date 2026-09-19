@@ -27,6 +27,7 @@ def _run_out(r) -> WorkflowRunOut:
         session_id=r.session_id,
         status=r.status,
         demo_mode=r.demo_mode,
+        demo_scenario=getattr(r, "demo_scenario", "") or "",
         iteration_count=r.iteration_count,
         max_iterations=r.max_iterations,
         error_message=r.error_message or "",
@@ -42,7 +43,7 @@ async def post_run(body: WorkflowRunRequest) -> WorkflowRunOut:
     project = get_project(body.project_id)
     if not project:
         raise HTTPException(404, "Project not found")
-    run = await start_workflow(project, body.user_request, body.max_iterations)
+    run = await start_workflow(project, body.user_request, body.max_iterations, body.demo_scenario)
     return _run_out(run)
 
 
@@ -70,6 +71,7 @@ def get_status(run_id: str) -> dict:
         "iteration_count": run.iteration_count,
         "max_iterations": run.max_iterations,
         "demo_mode": run.demo_mode,
+        "demo_scenario": getattr(run, "demo_scenario", "") or "",
         "error_message": run.error_message,
     }
 

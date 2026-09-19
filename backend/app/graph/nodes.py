@@ -38,6 +38,8 @@ async def emit(state: WorkflowState, event: str, agent: str = "system", payload:
         "payload": payload or {},
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "demo_mode": bool(state.get("demo_mode")),
+        "demo_scenario": state.get("demo_scenario") or "",
+        "demo_simulated": bool(state.get("demo_scenario") or state.get("demo_mode")),
     }
     episodic_memory.record_event(
         run_id=state["run_id"],
@@ -88,7 +90,24 @@ async def retrieve_memory_node(state: WorkflowState) -> WorkflowState:
         user_request=state.get("user_request", ""),
         session_id=state.get("session_id", ""),
     )
-    await emit(state, "memory_retrieved", "memory", payload={"counts": {"episodic": len(mem.get("episodic") or []), "semantic": len(mem.get("semantic") or [])}}, status="COMPLETED")
+    await emit(
+        state,
+        "memory_retrieved",
+        "memory",
+        payload={
+            "counts": {"episodic": len(mem.get("episodic") or []), "semantic": len(mem.get("semantic") or [])},
+            "semantic_preview": [
+                {
+                    "content": (item.get("content") if isinstance(item, dict) else str(item))[:240],
+                    "relevance": item.get("relevance") if isinstance(item, dict) else None,
+                    "memory_type": (item.get("metadata") or {}).get("memory_type") if isinstance(item, dict) else None,
+                }
+                for item in (mem.get("semantic") or [])[:6]
+            ],
+            "demo_simulated": bool(state.get("demo_scenario")),
+        },
+        status="COMPLETED",
+    )
     return {**state, "retrieved_memory": mem}
 
 
@@ -174,8 +193,11 @@ async def evaluation_node(state: WorkflowState) -> WorkflowState:
         "workspace": str(workspace_service.project_dir(state["project_id"])),
         "test_results": state.get("test_results"),
         "review_results": state.get("review_results"),
+        "demo_scenario": state.get("demo_scenario") or "",
+        "iteration_count": state.get("iteration_count") or 0,
     }
     result = evaluation_harness.run(ctx)
+    result["demo_scenario"] = state.get("demo_scenario") or ""
     from app.models.db import EvaluationResult
 
     db = get_db()
@@ -204,7 +226,12 @@ async def evaluation_node(state: WorkflowState) -> WorkflowState:
 
 async def feedback_node(state: WorkflowState) -> WorkflowState:
     evaluation = state.get("evaluation_result") or {}
-    fb = build_feedback(evaluation, state.get("test_results"), state.get("review_results"))
+    fb = build_feedback(
+        evaluation,
+        state.get("test_results"),
+        state.get("review_results"),
+        demo_scenario=str(state.get("demo_scenario") or ""),
+    )
     await emit(state, "feedback_generated", "evaluation", payload=fb, status="COMPLETED")
     memory_service.store_memory(
         f"Evaluation feedback: {fb}",

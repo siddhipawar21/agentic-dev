@@ -4,7 +4,7 @@ from app.agents.tester import TesterAgent
 from app.agents.reviewer import ReviewerAgent
 from app.evaluation.feedback import build_feedback, should_stop
 from app.evaluation.harness import evaluation_harness
-from app.graph.orchestrator import _after_eval, _after_memory
+from app.graph.orchestrator import _after_eval, _after_memory, _after_tester
 
 
 def test_planner_returns_structure():
@@ -73,6 +73,13 @@ def test_evaluation_and_feedback_routing():
     assert ev["score"] is None
     fb = build_feedback(ev, ctx["test_results"], ctx["review_results"])
     assert fb["reexecution_target"] == "coder"
+    review_fb = build_feedback(
+        {"status": "FAIL", "failures": ["Reviewer reported issues"], "feedback": []},
+        {"status": "PASS"},
+        {"status": "FAIL"},
+        demo_scenario="reviewer_failure",
+    )
+    assert review_fb["reexecution_target"] == "reviewer"
     assert should_stop(3, 3, "FAIL", False) is True
     assert should_stop(1, 3, "PASS", False) is True
     assert should_stop(1, 3, "FAIL", True) is True
@@ -81,6 +88,8 @@ def test_evaluation_and_feedback_routing():
 def test_graph_routing():
     assert _after_memory({"skip_to": "coder"}) == "coder"
     assert _after_memory({"cancelled": True}) == "end"
+    assert _after_tester({"test_results": {"status": "FAIL"}}) == "evaluation"
+    assert _after_tester({"test_results": {"status": "PASS"}}) == "reviewer"
     assert _after_eval({"evaluation_result": {"status": "PASS"}}) == "pass"
     assert _after_eval({"evaluation_result": {"status": "FAIL"}, "iteration_count": 3, "max_iterations": 3}) == "end"
     assert _after_eval({"evaluation_result": {"status": "FAIL"}, "iteration_count": 1, "max_iterations": 3}) == "feedback"

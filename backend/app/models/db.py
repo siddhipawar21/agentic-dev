@@ -52,6 +52,7 @@ class WorkflowRun(Base):
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="queued")
     demo_mode: Mapped[bool] = mapped_column(default=True)
+    demo_scenario: Mapped[str] = mapped_column(String(40), default="")
     iteration_count: Mapped[int] = mapped_column(Integer, default=0)
     max_iterations: Mapped[int] = mapped_column(Integer, default=3)
     cancel_requested: Mapped[bool] = mapped_column(default=False)
@@ -151,6 +152,10 @@ def get_session_factory():
 
 def init_db() -> None:
     Base.metadata.create_all(get_engine())
+    with get_engine().begin() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(workflow_runs)")]
+        if "demo_scenario" not in cols:
+            conn.exec_driver_sql("ALTER TABLE workflow_runs ADD COLUMN demo_scenario VARCHAR(40) DEFAULT ''")
 
 
 def get_db() -> Session:

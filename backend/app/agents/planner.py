@@ -5,6 +5,7 @@ from typing import Any
 
 from app.agents.base import BaseAgent
 from app.agents.llm import PLANNER_SYSTEM, get_llm, parse_json_payload
+from app.graph.scenarios import annotate_plan_with_memory
 
 
 class PlannerAgent(BaseAgent):
@@ -41,8 +42,10 @@ class PlannerAgent(BaseAgent):
         plan["agent"] = self.name
         plan["usage"] = usage
         plan["llm_provider"] = llm.name
-        if llm.name == "demo":
+        if llm.name == "demo" or context.get("demo_scenario"):
             plan["demo_simulated"] = True
+        plan = annotate_plan_with_memory(plan, memory)
+        plan["demo_scenario"] = context.get("demo_scenario") or ""
         self.memory.store_memory(
             f"Plan: {plan.get('project_goal')}. Tasks: {plan.get('tasks')}",
             project_id=project_id,

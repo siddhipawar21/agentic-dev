@@ -5,6 +5,7 @@ from typing import Any
 
 from app.agents.base import BaseAgent
 from app.agents.llm import CODER_SYSTEM, get_llm, parse_json_payload, demo_coder_files
+from app.graph.scenarios import coder_files_for_scenario, normalize_scenario
 from app.services.git_svc import git_service
 from app.services.workspace import workspace_service
 
@@ -29,7 +30,14 @@ class CoderAgent(BaseAgent):
         files: list[dict[str, str]] = []
         notes: list[str] = []
         usage: dict[str, Any] = {}
-        if llm.name == "demo":
+        scenario = normalize_scenario(str(context.get("demo_scenario") or ""))
+        iteration = int(context.get("iteration_count") or 0)
+        if scenario:
+            generated = coder_files_for_scenario(scenario, iteration, request)
+            files = generated["files"]
+            notes = generated.get("notes") or []
+            usage = {"source": "DEMO / SIMULATED", "demo_scenario": scenario, "iteration": iteration}
+        elif llm.name == "demo":
             generated = demo_coder_files(request)
             files = generated["files"]
             notes = generated.get("notes") or []
@@ -73,7 +81,8 @@ class CoderAgent(BaseAgent):
             "usage": usage,
             "llm_provider": llm.name,
             "workspace": str(project_dir),
-            "demo_simulated": llm.name == "demo",
+            "demo_simulated": bool(scenario) or llm.name == "demo",
+            "demo_scenario": scenario,
         }
         self.memory.store_memory(
             f"Coder wrote files: {written}. Notes: {notes}. Errors: {errors}",

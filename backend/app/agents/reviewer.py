@@ -5,6 +5,7 @@ from typing import Any
 
 from app.agents.base import BaseAgent
 from app.agents.llm import REVIEWER_SYSTEM, get_llm, parse_json_payload
+from app.graph.scenarios import normalize_scenario, reviewer_override
 from app.services.workspace import workspace_service
 
 
@@ -43,7 +44,11 @@ class ReviewerAgent(BaseAgent):
                 "recommendations": [],
                 "follows_plan": bool(files),
             }
-        if tests.get("status") != "PASS":
+        scenario = normalize_scenario(str(context.get("demo_scenario") or ""))
+        forced = reviewer_override(scenario, int(context.get("iteration_count") or 0))
+        if forced:
+            review.update(forced)
+        elif tests.get("status") != "PASS":
             review["status"] = "FAIL"
             issues = list(review.get("issues") or [])
             issues.append("Tests did not pass; reviewer cannot approve the implementation.")
@@ -54,8 +59,9 @@ class ReviewerAgent(BaseAgent):
         review["usage"] = usage
         review["llm_provider"] = llm.name
         review["agent"] = self.name
-        if llm.name == "demo":
+        if llm.name == "demo" or scenario:
             review["demo_simulated"] = True
+        review["demo_scenario"] = scenario
         self.memory.store_memory(
             f"Review {review.get('status')}: {review.get('issues')} {review.get('recommendations')}",
             project_id=project_id,

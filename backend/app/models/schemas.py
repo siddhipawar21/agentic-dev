@@ -46,10 +46,20 @@ class ProjectOut(BaseModel):
     created_at: datetime
 
 
+DemoScenario = Literal[
+    "successful_run",
+    "test_failure",
+    "reviewer_failure",
+    "evaluation_failure",
+    "memory_retrieval",
+]
+
+
 class WorkflowRunRequest(BaseModel):
     project_id: str
     user_request: str | None = None
     max_iterations: int | None = Field(default=None, ge=1, le=10)
+    demo_scenario: DemoScenario | str | None = None
 
 
 class WorkflowRunOut(BaseModel):
@@ -58,6 +68,7 @@ class WorkflowRunOut(BaseModel):
     session_id: str
     status: str
     demo_mode: bool
+    demo_scenario: str = ""
     iteration_count: int
     max_iterations: int
     error_message: str = ""

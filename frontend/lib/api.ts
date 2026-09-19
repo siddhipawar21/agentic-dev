@@ -45,11 +45,11 @@ export const api = {
     downloadUrl: (id: string) => `${API_URL}/api/projects/${id}/download`,
   },
   workflow: {
-    run: (body: { project_id: string; user_request?: string; max_iterations?: number }) =>
+    run: (body: { project_id: string; user_request?: string; max_iterations?: number; demo_scenario?: string }) =>
       req<WorkflowRun>("/api/workflow/run", { method: "POST", body: JSON.stringify(body) }),
     list: () => req<WorkflowRun[]>("/api/workflow"),
     get: (id: string) => req<WorkflowRun>(`/api/workflow/${id}`),
-    status: (id: string) => req<{ status: string; iteration_count: number; demo_mode: boolean; error_message: string }>(`/api/workflow/${id}/status`),
+    status: (id: string) => req<{ status: string; iteration_count: number; max_iterations: number; demo_mode: boolean; demo_scenario?: string; error_message: string }>(`/api/workflow/${id}/status`),
     events: (id: string) => req<AgentEvent[]>(`/api/workflow/${id}/events`),
     outputs: (id: string) => req<{ outputs: { agent: string; iteration: number; output: Record<string, unknown> }[] }>(`/api/workflow/${id}/outputs`),
     cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),

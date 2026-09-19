@@ -25,6 +25,15 @@ def _after_memory(state: WorkflowState) -> str:
     return "planner"
 
 
+def _after_tester(state: WorkflowState) -> str:
+    if state.get("cancelled") or state.get("status") == "failed":
+        return "end"
+    tests = state.get("test_results") or {}
+    if tests.get("status") != "PASS":
+        return "evaluation"
+    return "reviewer"
+
+
 def _after_eval(state: WorkflowState) -> Literal["pass", "feedback", "end"]:
     if state.get("cancelled") or state.get("status") == "failed":
         return "end"
@@ -46,6 +55,7 @@ def _finalize_pass(state: WorkflowState) -> WorkflowState:
         "review_results": state.get("review_results"),
         "iterations": state.get("iteration_count"),
         "demo_mode": state.get("demo_mode"),
+        "demo_scenario": state.get("demo_scenario"),
     }
     return {**state, "status": "completed", "final_output": final}
 
@@ -58,6 +68,7 @@ def _finalize_fail(state: WorkflowState) -> WorkflowState:
         "feedback": state.get("feedback"),
         "iterations": state.get("iteration_count"),
         "demo_mode": state.get("demo_mode"),
+        "demo_scenario": state.get("demo_scenario"),
         "generated_files": state.get("generated_files"),
     }
     status = "cancelled" if state.get("cancelled") else ("failed" if state.get("status") == "failed" else "completed")
@@ -90,7 +101,15 @@ def build_graph():
     )
     g.add_edge("planner", "coder")
     g.add_edge("coder", "tester")
-    g.add_edge("tester", "reviewer")
+    g.add_conditional_edges(
+        "tester",
+        _after_tester,
+        {
+            "reviewer": "reviewer",
+            "evaluation": "evaluation",
+            "end": "finalize_fail",
+        },
+    )
     g.add_edge("reviewer", "evaluation")
     g.add_conditional_edges(
         "evaluation",
