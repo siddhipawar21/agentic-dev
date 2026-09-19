@@ -1,0 +1,34 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    ports:
+      - "18765:18765"
+    env_file:
+      - .env
+    volumes:
+      - sqlite_data:/workspace/data/sqlite
+      - chroma_data:/workspace/data/chroma
+      - generated_data:/workspace/generated_projects
+    environment:
+      DATABASE_URL: sqlite:////workspace/data/sqlite/episodic.db
+      CHROMA_PATH: /workspace/data/chroma
+      GENERATED_PROJECTS_PATH: /workspace/generated_projects
+      CORS_ORIGINS: http://localhost:43123,http://127.0.0.1:43123
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    ports:
+      - "43123:43123"
+    environment:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:18765
+    depends_on:
+      - backend
+
+volumes:
+  sqlite_data:
+  chroma_data:
+  generated_data:

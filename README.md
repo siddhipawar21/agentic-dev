@@ -1,0 +1,185 @@
+# Multi-Agent AI System with Persistent Memory and Evaluation Harness
+
+Platform for automated software development: a user request is processed by FastAPI, orchestrated by LangGraph across Planner, Coder, Tester, and Reviewer agents, evaluated by a real harness, and grounded in dual-layer memory (SQLite episodic + ChromaDB semantic).
+
+This is an academic implementation aligned with the project synopsis/SRS. DEMO MODE is clearly labeled. Simulated LLM output is never presented as experimental results.
+
+## Architecture
+
+```
+USER REQUEST
+    → FastAPI
+    → LangGraph orchestrator
+    → retrieve_memory
+    → Planner → Coder → Tester → Reviewer
+    → Evaluation harness
+    → PASS → final output
+    → FAIL → feedback → targeted re-execution (max iterations)
+```
+
+Memory (shared interface, not per-agent ad hoc queries):
+
+- SQLite: sessions, agent events, workflow runs, evaluation results
+- ChromaDB: requirements, decisions, failures, solutions, review notes
+
+Generated code is written only under `generated_projects/<project_id>/`.
+
+## Technology stack
+
+Backend: Python, FastAPI, LangGraph, LangChain, OpenAI API (optional), SQLite, ChromaDB, GitHub API (optional), Docker, Git
+
+Frontend: Next.js, React, TypeScript, Tailwind CSS, Framer Motion, React Three Fiber, Lucide, Recharts
+
+## Prerequisites
+
+- Python 3.12+
+- Node.js 20+
+- Git
+- Optional: Docker, OpenAI API key, GitHub token
+
+## Installation
+
+```bash
+git clone <this-repo>
+cd <repo>
+cp .env.example .env
+```
+
+## Environment variables
+
+See `.env.example`. Never put secrets in frontend source.
+
+| Variable | Purpose |
+| --- | --- |
+| `DEMO_MODE` | `true` uses a labeled demo LLM |
+| `OPENAI_API_KEY` | Required only for live LLM |
+| `MODEL_NAME` | Default `gpt-4o-mini` |
+| `DATABASE_URL` | SQLite URL |
+| `CHROMA_PATH` | Chroma persistence directory |
+| `GITHUB_TOKEN` | Optional GitHub automation |
+| `CORS_ORIGINS` | Allowed frontend origins |
+
+If `OPENAI_API_KEY` is empty, the API still starts and reports **LLM provider not configured** / **DEMO MODE**.
+
+## Backend setup
+
+```bash
+cd backend
+python -m pip install -r requirements.txt
+cd ..
+PYTHONPATH=backend python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 18765
+```
+
+SQLite and Chroma directories are created on startup (`data/sqlite`, `data/chroma`).
+
+OpenAPI: http://127.0.0.1:18765/docs
+
+Health: http://127.0.0.1:18765/health
+
+## Frontend setup
+
+```bash
+cd frontend
+npm install
+# optional: export NEXT_PUBLIC_API_URL=http://127.0.0.1:18765
+npm run dev
+```
+
+UI: http://127.0.0.1:43123
+
+## Database setup
+
+No manual migration is required. `init_db()` creates:
+
+- `projects`, `sessions`, `workflow_runs`, `agent_events`, `agent_outputs`, `evaluation_results`, `memory_metadata`
+
+## ChromaDB setup
+
+On first boot a persistent client is created at `CHROMA_PATH` with collection `project_semantic_memory`.
+
+## Demo mode
+
+`DEMO_MODE=true` (default):
+
+- Planner/Coder/Reviewer LLM calls are **DEMO / SIMULATED**
+- Coder still writes real files
+- Tester still runs **real pytest**
+- Evaluation harness uses real syntax/test/requirement/review checks
+- UI shows **DEMO MODE** / **DEMO RUN**
+
+## Real API configuration
+
+```
+DEMO_MODE=false
+OPENAI_API_KEY=...
+MODEL_NAME=gpt-4o-mini
+```
+
+Restart the backend. Health should report the provider as configured.
+
+## Running locally
+
+1. Copy `.env.example` → `.env`
+2. Start backend on port **18765**
+3. Start frontend on port **43123**
+4. Open the landing page → Dashboard → Start new development run
+
+## Docker setup
+
+```bash
+docker compose up --build
+```
+
+Volumes persist SQLite, ChromaDB, and generated projects.
+
+## Testing
+
+```bash
+cd backend
+python -m pytest -q
+```
+
+```bash
+cd frontend
+npm test
+```
+
+Coverage includes missing API keys, DEMO_MODE, workflow transitions, evaluation/feedback routing, invalid requests, and empty projects.
+
+## API documentation
+
+FastAPI auto-generates OpenAPI at `/docs` and `/redoc`.
+
+Key routes:
+
+- `POST /api/projects` `GET /api/projects` `GET /api/projects/{project_id}`
+- `POST /api/workflow/run` `GET /api/workflow/{run_id}` `GET /api/workflow/{run_id}/status` `GET /api/workflow/{run_id}/events` `GET /api/workflow/{run_id}/stream` `POST /api/workflow/{run_id}/cancel`
+- `GET /api/memory/{project_id}` `POST /api/memory/search`
+- `GET /api/evaluation/{run_id}`
+- `GET /health`
+
+## Project structure
+
+```
+frontend/     Next.js UI
+backend/      FastAPI + agents + graph + memory + evaluation
+data/         sqlite + chroma
+generated_projects/
+docker/       Dockerfiles
+```
+
+## Security notes
+
+- Workspace path traversal is rejected
+- Test execution is allowlisted (`python -m pytest`)
+- Secrets are not logged
+- CORS and rate limits are enabled
+- Frontend never embeds API keys
+
+## Troubleshooting
+
+- **LLM provider not configured**: expected without `OPENAI_API_KEY`; use DEMO MODE
+- **Empty file explorer**: run a workflow first
+- **CORS errors**: add the UI origin to `CORS_ORIGINS`
+- **pytest not found in tester**: install backend requirements (includes pytest)
+- **Chroma permission errors**: ensure `data/chroma` is writable

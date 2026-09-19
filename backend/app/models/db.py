@@ -1,0 +1,157 @@
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker, Session
+
+from app.config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    requirements: Mapped[str] = mapped_column(Text, default="")
+    technology_preferences: Mapped[str] = mapped_column(Text, default="")
+    repository: Mapped[str] = mapped_column(String(500), default="")
+    evaluation_criteria: Mapped[str] = mapped_column(Text, default="")
+    max_iterations: Mapped[int] = mapped_column(Integer, default=3)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    sessions: Mapped[list["DevSession"]] = relationship(back_populates="project")
+    runs: Mapped[list["WorkflowRun"]] = relationship(back_populates="project")
+
+
+class DevSession(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    user_request: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="sessions")
+    events: Mapped[list["AgentEvent"]] = relationship(back_populates="session")
+
+
+class WorkflowRun(Base):
+    __tablename__ = "workflow_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), default="queued")
+    demo_mode: Mapped[bool] = mapped_column(default=True)
+    iteration_count: Mapped[int] = mapped_column(Integer, default=0)
+    max_iterations: Mapped[int] = mapped_column(Integer, default=3)
+    cancel_requested: Mapped[bool] = mapped_column(default=False)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    final_output: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="runs")
+    events: Mapped[list["AgentEvent"]] = relationship(back_populates="run")
+    outputs: Mapped[list["AgentOutput"]] = relationship(back_populates="run")
+    evaluations: Mapped[list["EvaluationResult"]] = relationship(back_populates="run")
+
+
+class AgentEvent(Base):
+    __tablename__ = "agent_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("workflow_runs.id"), nullable=False)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    agent: Mapped[str] = mapped_column(String(40), default="system")
+    event: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), default="")
+    iteration: Mapped[int] = mapped_column(Integer, default=0)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped[WorkflowRun] = relationship(back_populates="events")
+    session: Mapped[DevSession] = relationship(back_populates="events")
+
+
+class AgentOutput(Base):
+    __tablename__ = "agent_outputs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("workflow_runs.id"), nullable=False)
+    agent: Mapped[str] = mapped_column(String(40), nullable=False)
+    iteration: Mapped[int] = mapped_column(Integer, default=0)
+    output: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped[WorkflowRun] = relationship(back_populates="outputs")
+
+
+class EvaluationResult(Base):
+    __tablename__ = "evaluation_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("workflow_runs.id"), nullable=False)
+    iteration: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    criteria: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    failures: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    feedback: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    demo_simulated: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    run: Mapped[WorkflowRun] = relationship(back_populates="evaluations")
+
+
+class MemoryMetadata(Base):
+    __tablename__ = "memory_metadata"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    session_id: Mapped[str] = mapped_column(String(36), default="")
+    agent: Mapped[str] = mapped_column(String(40), default="")
+    memory_type: Mapped[str] = mapped_column(String(40), default="general")
+    store: Mapped[str] = mapped_column(String(20), default="chroma")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+_engine = None
+_SessionLocal = None
+
+
+def get_engine():
+    global _engine
+    if _engine is None:
+        settings = get_settings()
+        settings.sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+        url = f"sqlite:///{settings.sqlite_path}"
+        _engine = create_engine(url, connect_args={"check_same_thread": False})
+    return _engine
+
+
+def get_session_factory():
+    global _SessionLocal
+    if _SessionLocal is None:
+        _SessionLocal = sessionmaker(bind=get_engine(), expire_on_commit=False)
+    return _SessionLocal
+
+
+def init_db() -> None:
+    Base.metadata.create_all(get_engine())
+
+
+def get_db() -> Session:
+    return get_session_factory()()

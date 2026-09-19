@@ -1,0 +1,72 @@
+import { API_URL } from "./utils";
+import type {
+  AgentEvent,
+  Evaluation,
+  Health,
+  Project,
+  Stats,
+  WorkflowRun,
+} from "@/types";
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = body.detail || JSON.stringify(body);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(typeof detail === "string" ? detail : "Request failed");
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => req<Health>("/health"),
+  stats: () => req<Stats>("/api/stats"),
+  integrations: () => req<Record<string, unknown>>("/api/integrations"),
+  projects: {
+    list: () => req<Project[]>("/api/projects"),
+    get: (id: string) => req<Project>(`/api/projects/${id}`),
+    create: (body: Partial<Project> & { user_request: string; name: string }) =>
+      req<Project>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
+    files: (id: string) => req<{ files: { path: string; type: string; size: number }[] }>(`/api/projects/${id}/files`),
+    fileContent: (id: string, path: string) =>
+      req<{ path: string; content: string }>(`/api/projects/${id}/files/content?path=${encodeURIComponent(path)}`),
+    downloadUrl: (id: string) => `${API_URL}/api/projects/${id}/download`,
+  },
+  workflow: {
+    run: (body: { project_id: string; user_request?: string; max_iterations?: number }) =>
+      req<WorkflowRun>("/api/workflow/run", { method: "POST", body: JSON.stringify(body) }),
+    list: () => req<WorkflowRun[]>("/api/workflow"),
+    get: (id: string) => req<WorkflowRun>(`/api/workflow/${id}`),
+    status: (id: string) => req<{ status: string; iteration_count: number; demo_mode: boolean; error_message: string }>(`/api/workflow/${id}/status`),
+    events: (id: string) => req<AgentEvent[]>(`/api/workflow/${id}/events`),
+    outputs: (id: string) => req<{ outputs: { agent: string; iteration: number; output: Record<string, unknown> }[] }>(`/api/workflow/${id}/outputs`),
+    cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),
+    streamUrl: (id: string) => `${API_URL}/api/workflow/${id}/stream`,
+  },
+  memory: {
+    project: (id: string) => req<Record<string, unknown>>(`/api/memory/${id}`),
+    search: (body: { query: string; project_id?: string; agent?: string; memory_type?: string }) =>
+      req<{ id: string; content: string; metadata: Record<string, unknown>; relevance: number | null; store: string }[]>(
+        "/api/memory/search",
+        { method: "POST", body: JSON.stringify(body) },
+      ),
+  },
+  evaluation: (runId: string) => req<Evaluation[]>(`/api/evaluation/${runId}`),
+  assistant: (body: { message: string; project_id?: string; run_id?: string }) =>
+    req<{ reply: string; sources: string[]; demo_mode: boolean }>("/api/assistant/chat", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+};

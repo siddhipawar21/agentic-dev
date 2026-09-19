@@ -1,0 +1,15 @@
+.env
+data/sqlite/*.db
+data/chroma/**
+!data/chroma/.gitkeep
+generated_projects/**
+!generated_projects/.gitkeep
+frontend/node_modules
+frontend/.next
+backend/__pycache__
+backend/.pytest_cache
+*.pyc
+.DS_Store
+.venv
+venv
+*.zip

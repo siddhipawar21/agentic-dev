@@ -1,0 +1,142 @@
+import asyncio
+import json
+
+from fastapi import APIRouter, HTTPException
+from sse_starlette.sse import EventSourceResponse
+
+from app.models.db import utcnow
+from app.models.schemas import AgentEventOut, WorkflowRunOut, WorkflowRunRequest
+from app.services.events import event_bus
+from app.services.workflow import (
+    get_project,
+    get_run,
+    list_runs,
+    request_cancel,
+    run_events,
+    run_outputs,
+    start_workflow,
+)
+
+router = APIRouter(tags=["workflow"])
+
+
+def _run_out(r) -> WorkflowRunOut:
+    return WorkflowRunOut(
+        id=r.id,
+        project_id=r.project_id,
+        session_id=r.session_id,
+        status=r.status,
+        demo_mode=r.demo_mode,
+        iteration_count=r.iteration_count,
+        max_iterations=r.max_iterations,
+        error_message=r.error_message or "",
+        final_output=r.final_output,
+        started_at=r.started_at,
+        completed_at=r.completed_at,
+        created_at=r.created_at or utcnow(),
+    )
+
+
+@router.post("/api/workflow/run", response_model=WorkflowRunOut)
+async def post_run(body: WorkflowRunRequest) -> WorkflowRunOut:
+    project = get_project(body.project_id)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    run = await start_workflow(project, body.user_request, body.max_iterations)
+    return _run_out(run)
+
+
+@router.get("/api/workflow", response_model=list[WorkflowRunOut])
+def get_runs() -> list[WorkflowRunOut]:
+    return [_run_out(r) for r in list_runs()]
+
+
+@router.get("/api/workflow/{run_id}", response_model=WorkflowRunOut)
+def get_one_run(run_id: str) -> WorkflowRunOut:
+    run = get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return _run_out(run)
+
+
+@router.get("/api/workflow/{run_id}/status")
+def get_status(run_id: str) -> dict:
+    run = get_run(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return {
+        "run_id": run.id,
+        "status": run.status,
+        "iteration_count": run.iteration_count,
+        "max_iterations": run.max_iterations,
+        "demo_mode": run.demo_mode,
+        "error_message": run.error_message,
+    }
+
+
+@router.get("/api/workflow/{run_id}/events", response_model=list[AgentEventOut])
+def get_events(run_id: str, limit: int = 200, offset: int = 0) -> list[AgentEventOut]:
+    if not get_run(run_id):
+        raise HTTPException(404, "Run not found")
+    limit = min(max(limit, 1), 200)
+    offset = max(offset, 0)
+    return [
+        AgentEventOut(
+            id=e.id,
+            run_id=e.run_id,
+            session_id=e.session_id,
+            project_id=e.project_id,
+            agent=e.agent,
+            event=e.event,
+            status=e.status,
+            iteration=e.iteration,
+            payload=e.payload,
+            timestamp=e.timestamp,
+        )
+        for e in run_events(run_id, limit=limit, offset=offset)
+    ]
+
+
+@router.get("/api/workflow/{run_id}/outputs")
+def get_outputs(run_id: str) -> dict:
+    if not get_run(run_id):
+        raise HTTPException(404, "Run not found")
+    return {
+        "outputs": [
+            {"agent": o.agent, "iteration": o.iteration, "output": o.output, "created_at": o.created_at.isoformat()}
+            for o in run_outputs(run_id)
+        ]
+    }
+
+
+@router.post("/api/workflow/{run_id}/cancel")
+def cancel(run_id: str) -> dict:
+    run = request_cancel(run_id)
+    if not run:
+        raise HTTPException(404, "Run not found")
+    return {"run_id": run.id, "status": run.status, "cancel_requested": True}
+
+
+@router.get("/api/workflow/{run_id}/stream")
+async def stream(run_id: str):
+    if not get_run(run_id):
+        raise HTTPException(404, "Run not found")
+
+    async def gen():
+        q = await event_bus.subscribe(run_id)
+        try:
+            while True:
+                try:
+                    item = await asyncio.wait_for(q.get(), timeout=15)
+                    yield {"event": "workflow", "data": json.dumps(item, default=str)}
+                    if item.get("event") in {"workflow_completed", "workflow_failed"}:
+                        break
+                except asyncio.TimeoutError:
+                    yield {"event": "ping", "data": "{}"}
+                    run = get_run(run_id)
+                    if run and run.status in {"completed", "failed", "cancelled"}:
+                        break
+        finally:
+            await event_bus.unsubscribe(run_id, q)
+
+    return EventSourceResponse(gen())
