@@ -12,6 +12,7 @@ from app.graph.scenarios import normalize_scenario, seed_memory_scenario
 from app.memory.episodic import episodic_memory
 from app.models.db import AgentEvent, AgentOutput, DevSession, EvaluationResult, Project, WorkflowRun, get_db
 from app.services.events import event_bus
+from app.graph import phases
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ def stats() -> dict[str, int]:
     db = get_db()
     try:
         projects = db.scalar(select(func.count()).select_from(Project)) or 0
-        active = db.scalar(select(func.count()).select_from(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running"]))) or 0
+        active = db.scalar(select(func.count()).select_from(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running", "awaiting_plan_approval"]))) or 0
         evals = db.scalar(select(func.count()).select_from(EvaluationResult).where(EvaluationResult.status == "PASS")) or 0
         events = db.scalar(select(func.count()).select_from(AgentEvent)) or 0
         from app.models.db import MemoryMetadata
@@ -132,8 +133,9 @@ def request_cancel(run_id: str) -> WorkflowRun | None:
         if not run:
             return None
         run.cancel_requested = True
-        if run.status in {"queued", "running"}:
+        if run.status in {"queued", "running", "awaiting_plan_approval"}:
             run.status = "cancelled"
+            run.phase = "CANCELLED"
         db.commit()
         db.refresh(run)
         return run
@@ -161,6 +163,8 @@ async def start_workflow(
             project_id=project.id,
             session_id=session.id,
             status="queued",
+            phase=phases.RECEIVED,
+            plan_approved=False,
             demo_mode=settings.effective_demo_mode or bool(scenario),
             demo_scenario=scenario,
             max_iterations=max_iterations or project.max_iterations or settings.max_iterations,
@@ -192,15 +196,27 @@ async def _execute_run(
     user_request: str,
     demo_scenario: str = "",
     max_iterations: int | None = None,
+    extra_state: dict[str, Any] | None = None,
 ) -> None:
     settings = get_settings()
+    extra = extra_state or {}
     db = get_db()
     try:
         run = db.get(WorkflowRun, run_id)
         if run:
             run.status = "running"
-            run.started_at = datetime.now(timezone.utc)
+            run.phase = extra.get("phase") or phases.RECEIVED
+            if run.started_at is None:
+                run.started_at = datetime.now(timezone.utc)
+            run.completed_at = None
             db.commit()
+            stored_plan = run.plan
+            stored_iteration = run.iteration_count
+            plan_approved = bool(run.plan_approved or extra.get("plan_approved"))
+        else:
+            stored_plan = extra.get("plan")
+            stored_iteration = extra.get("iteration_count") or 0
+            plan_approved = bool(extra.get("plan_approved"))
     finally:
         db.close()
 
@@ -212,95 +228,232 @@ async def _execute_run(
         "requirements": project.requirements,
         "technology_preferences": project.technology_preferences,
         "evaluation_criteria": project.evaluation_criteria,
-        "iteration_count": 0,
+        "iteration_count": extra.get("iteration_count", stored_iteration),
         "max_iterations": max_iterations or project.max_iterations or settings.max_iterations,
         "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
         "demo_scenario": demo_scenario,
         "status": "running",
-        "skip_to": "planner",
-        "reexecution_target": "planner",
+        "skip_to": extra.get("skip_to") or "planner",
+        "reexecution_target": extra.get("reexecution_target") or "planner",
+        "plan_approved": plan_approved,
+        "plan": extra.get("plan") or stored_plan or {},
+        "retrieved_memory": extra.get("retrieved_memory") or {},
+        "phase": extra.get("phase") or phases.RECEIVED,
     }
-    await event_bus.publish(
-        run_id,
-        {
-            "event": "workflow_started",
-            "agent": "system",
-            "status": "RUNNING",
-            "iteration": 0,
-            "run_id": run_id,
-            "project_id": project.id,
-            "session_id": session_id,
-            "payload": {"demo_mode": settings.effective_demo_mode or bool(demo_scenario), "demo_scenario": demo_scenario},
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
-            "demo_scenario": demo_scenario,
-            "demo_simulated": bool(demo_scenario),
-        },
-    )
-    episodic_memory.record_event(
-        run_id=run_id,
-        session_id=session_id,
-        project_id=project.id,
-        agent="system",
-        event="workflow_started",
-        status="RUNNING",
-    )
+    if extra.get("coder_result"):
+        initial["coder_result"] = extra["coder_result"]
+    if extra.get("generated_files"):
+        initial["generated_files"] = extra["generated_files"]
+    if extra.get("test_results"):
+        initial["test_results"] = extra["test_results"]
+    if extra.get("review_results"):
+        initial["review_results"] = extra["review_results"]
+    if extra.get("feedback"):
+        initial["feedback"] = extra["feedback"]
+
+    started_event = extra.get("skip_to") != "coder"
+    if started_event:
+        for name in ("workflow.started", "workflow_started"):
+            await event_bus.publish(
+                run_id,
+                {
+                    "event": name,
+                    "agent": "system",
+                    "status": "RUNNING",
+                    "iteration": initial["iteration_count"],
+                    "run_id": run_id,
+                    "project_id": project.id,
+                    "session_id": session_id,
+                    "payload": {"demo_mode": settings.effective_demo_mode or bool(demo_scenario), "demo_scenario": demo_scenario, "phase": initial["phase"]},
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                    "demo_scenario": demo_scenario,
+                    "demo_simulated": bool(demo_scenario),
+                },
+            )
+        episodic_memory.record_event(
+            run_id=run_id,
+            session_id=session_id,
+            project_id=project.id,
+            agent="system",
+            event="workflow.started",
+            status="RUNNING",
+        )
     try:
         from app.graph.orchestrator import orchestrator
 
+        logger.info("workflow invoke run_id=%s skip_to=%s plan_approved=%s", run_id, initial.get("skip_to"), initial.get("plan_approved"))
         result = await orchestrator.ainvoke(initial)
         status = result.get("status") or "completed"
+        if status == "awaiting_plan_approval":
+            logger.info("workflow paused for plan approval run_id=%s", run_id)
+            return
+
         preview = None
-        eval_status = ((result.get("evaluation_result") or {}).get("status"))
-        if status == "completed" and eval_status == "PASS":
+        eval_status = (result.get("evaluation_result") or {}).get("status")
+        if status == "evaluation_passed" and eval_status == "PASS":
+            from app.graph.nodes import persist_run
+
+            persist_run(run_id, phase=phases.STARTING_PREVIEW, status="running")
+            await event_bus.publish(
+                run_id,
+                {
+                    "event": "preview.starting",
+                    "agent": "system",
+                    "status": "RUNNING",
+                    "run_id": run_id,
+                    "project_id": project.id,
+                    "session_id": session_id,
+                    "payload": {},
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                    "demo_scenario": demo_scenario,
+                    "demo_simulated": False,
+                },
+            )
             try:
                 from app.runtime.service import runtime_service
 
-                preview = runtime_service.start(project.id)
+                preview = runtime_service.start(project.id, force=False, run_id=run_id)
             except Exception as exc:  # noqa: BLE001
-                logger.warning("preview start failed: %s", exc)
-                preview = {"state": "FAILED", "error": str(exc), "demo_simulated": False}
+                logger.warning("preview start failed run_id=%s: %s", run_id, exc)
+                preview = {"state": "FAILED", "lifecycle": "FAILED", "health": "unhealthy", "error": str(exc), "demo_simulated": False}
+
+        tests = result.get("test_results") or {}
+        review = result.get("review_results") or {}
+        evaluation = result.get("evaluation_result") or {}
+        from app.services.workspace import workspace_service
+
+        on_disk = workspace_service.existing_files(project.id)
+        flags = {
+            "plan_approved": True,
+            "files_created": bool(on_disk),
+            "tests_passed": tests.get("status") == "PASS" and bool(tests.get("executed")),
+            "review_passed": review.get("status") == "PASS",
+            "evaluation_passed": evaluation.get("status") == "PASS",
+            "preview_healthy": bool(preview and preview.get("health") == "healthy"),
+        }
+        success = all(flags.values())
+        if success:
+            status = "completed"
+            phase = phases.COMPLETED
+            demo_label = "DEMO RUN SUCCESSFUL" if (settings.effective_demo_mode or demo_scenario) else "RUN SUCCESSFUL"
+            preview_event = "preview.healthy"
+        else:
+            demo_label = None
+            if evaluation.get("status") == "PASS" and preview and preview.get("health") != "healthy":
+                status = "failed"
+                phase = phases.FAILED
+                demo_label = "DEMO RUN PARTIALLY COMPLETED" if (settings.effective_demo_mode or demo_scenario) else "RUN PARTIALLY COMPLETED"
+                preview_event = "preview.failed"
+            elif status in {"evaluation_passed", "completed"}:
+                status = "failed" if not success else "completed"
+                phase = phases.FAILED if not success else phases.COMPLETED
+                preview_event = "preview.failed" if preview else "workflow.completed"
+            else:
+                phase = phases.FAILED if status == "failed" else phases.CANCELLED if status == "cancelled" else phases.FAILED
+                preview_event = "preview.failed" if preview and preview.get("health") != "healthy" else "workflow.completed"
+
+        if preview:
+            await event_bus.publish(
+                run_id,
+                {
+                    "event": preview_event,
+                    "agent": "system",
+                    "status": "COMPLETED" if flags["preview_healthy"] else "FAILED",
+                    "run_id": run_id,
+                    "project_id": project.id,
+                    "session_id": session_id,
+                    "payload": {"health": preview.get("health"), "port": preview.get("port"), "error": preview.get("error"), "pid": preview.get("pid")},
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                    "demo_scenario": demo_scenario,
+                    "demo_simulated": False,
+                },
+            )
+
+        final = result.get("final_output") or {}
+        if preview:
+            final = {
+                **final,
+                "runtime": {
+                    k: preview.get(k)
+                    for k in ("state", "lifecycle", "port", "pid", "health", "preview_url", "isolation", "error", "app_type", "execution_mode")
+                },
+            }
+        final = {
+            **final,
+            "success": success,
+            "success_flags": flags,
+            "demo_success": success if (settings.effective_demo_mode or demo_scenario) else None,
+            "result_label": demo_label
+            or ("DEMO RUN SUCCESSFUL" if success and (settings.effective_demo_mode or demo_scenario) else None),
+            "preview_error": None if flags["preview_healthy"] else (preview or {}).get("error") or (None if not preview else "Application could not be started."),
+        }
+        if not flags["preview_healthy"] and evaluation.get("status") == "PASS":
+            final["partial"] = True
+            final["preview_error"] = (preview or {}).get("error") or "Application could not be started."
+
         db = get_db()
         try:
             run = db.get(WorkflowRun, run_id)
             if run:
                 run.status = status
-                final = result.get("final_output") or {}
-                if preview:
-                    final = {**final, "runtime": {k: preview.get(k) for k in ("state", "port", "health", "preview_url", "isolation", "error", "app_type")}}
+                run.phase = phase
                 run.final_output = final
+                run.preview = preview
                 run.iteration_count = int(result.get("iteration_count") or run.iteration_count)
                 run.completed_at = datetime.now(timezone.utc)
                 if result.get("last_error"):
                     run.error_message = str(result["last_error"])
+                elif not success and final.get("preview_error"):
+                    run.error_message = str(final["preview_error"])
                 db.commit()
         finally:
             db.close()
         await event_bus.publish(
             run_id,
             {
-                "event": "workflow_completed",
+                "event": "workflow.completed" if status == "completed" else "workflow_completed",
                 "agent": "system",
                 "status": status.upper() if isinstance(status, str) else "COMPLETED",
                 "iteration": result.get("iteration_count"),
                 "run_id": run_id,
                 "project_id": project.id,
                 "session_id": session_id,
-                "payload": result.get("final_output") or {},
+                "payload": final,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
                 "demo_scenario": demo_scenario,
                 "demo_simulated": bool(demo_scenario),
             },
         )
+        if status == "completed":
+            await event_bus.publish(
+                run_id,
+                {
+                    "event": "workflow_completed",
+                    "agent": "system",
+                    "status": "COMPLETED",
+                    "iteration": result.get("iteration_count"),
+                    "run_id": run_id,
+                    "project_id": project.id,
+                    "session_id": session_id,
+                    "payload": final,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "demo_mode": settings.effective_demo_mode or bool(demo_scenario),
+                    "demo_scenario": demo_scenario,
+                    "demo_simulated": bool(demo_scenario),
+                },
+            )
         episodic_memory.record_event(
             run_id=run_id,
             session_id=session_id,
             project_id=project.id,
             agent="system",
-            event="workflow_completed",
+            event="workflow.completed" if status == "completed" else "workflow.failed",
             status=str(status),
-            payload=result.get("final_output"),
+            payload=final,
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception("workflow failed")
@@ -309,6 +462,7 @@ async def _execute_run(
             run = db.get(WorkflowRun, run_id)
             if run:
                 run.status = "failed"
+                run.phase = phases.FAILED
                 run.error_message = str(exc)
                 run.completed_at = datetime.now(timezone.utc)
                 db.commit()
@@ -317,7 +471,7 @@ async def _execute_run(
         await event_bus.publish(
             run_id,
             {
-                "event": "workflow_failed",
+                "event": "workflow.failed",
                 "agent": "system",
                 "status": "FAILED",
                 "run_id": run_id,
@@ -330,3 +484,211 @@ async def _execute_run(
                 "demo_simulated": bool(demo_scenario),
             },
         )
+
+
+def get_session(session_id: str) -> DevSession | None:
+    db = get_db()
+    try:
+        return db.get(DevSession, session_id)
+    finally:
+        db.close()
+
+
+def run_plan(run_id: str) -> dict[str, Any] | None:
+    run = get_run(run_id)
+    if not run:
+        return None
+    return run.plan
+
+
+async def approve_plan(run_id: str) -> WorkflowRun:
+    run = get_run(run_id)
+    if not run:
+        raise ValueError("not_found")
+    if run.status != "awaiting_plan_approval":
+        raise PermissionError("Run is not awaiting plan approval")
+    project = get_project(run.project_id)
+    session = get_session(run.session_id)
+    if not project or not session:
+        raise ValueError("not_found")
+    snapshot = run.graph_snapshot or {}
+    db = get_db()
+    try:
+        row = db.get(WorkflowRun, run_id)
+        if row:
+            row.plan_approved = True
+            row.phase = phases.PLAN_APPROVED
+            row.status = "running"
+            db.commit()
+    finally:
+        db.close()
+    from app.graph.nodes import persist_run
+
+    persist_run(run_id, plan_approved=True, phase=phases.PLAN_APPROVED, status="running")
+    await event_bus.publish(
+        run_id,
+        {
+            "event": "plan.approved",
+            "agent": "system",
+            "status": "COMPLETED",
+            "run_id": run_id,
+            "project_id": run.project_id,
+            "session_id": run.session_id,
+            "payload": {"phase": phases.PLAN_APPROVED},
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "demo_mode": run.demo_mode,
+            "demo_scenario": run.demo_scenario,
+            "demo_simulated": bool(run.demo_scenario),
+        },
+    )
+    episodic_memory.record_event(
+        run_id=run_id,
+        session_id=run.session_id,
+        project_id=run.project_id,
+        agent="system",
+        event="plan.approved",
+        status="COMPLETED",
+    )
+    import asyncio
+
+    asyncio.create_task(
+        _execute_run(
+            run_id,
+            run.session_id,
+            project,
+            session.user_request,
+            run.demo_scenario,
+            run.max_iterations,
+            extra_state={
+                "skip_to": "coder",
+                "plan_approved": True,
+                "plan": run.plan or snapshot.get("plan") or {},
+                "retrieved_memory": snapshot.get("retrieved_memory") or {},
+                "iteration_count": run.iteration_count,
+                "phase": phases.PLAN_APPROVED,
+            },
+        )
+    )
+    return get_run(run_id)  # type: ignore[return-value]
+
+
+def reject_plan(run_id: str, reason: str = "") -> WorkflowRun:
+    run = get_run(run_id)
+    if not run:
+        raise ValueError("not_found")
+    if run.status != "awaiting_plan_approval":
+        raise PermissionError("Run is not awaiting plan approval")
+    db = get_db()
+    try:
+        row = db.get(WorkflowRun, run_id)
+        if row:
+            row.status = "cancelled"
+            row.phase = phases.CANCELLED
+            row.error_message = reason or "Plan rejected by user"
+            row.completed_at = datetime.now(timezone.utc)
+            db.commit()
+            db.refresh(row)
+            return row
+        raise ValueError("not_found")
+    finally:
+        db.close()
+
+
+def modify_plan(run_id: str, instructions: str) -> dict[str, Any]:
+    run = get_run(run_id)
+    if not run:
+        raise ValueError("not_found")
+    if run.status != "awaiting_plan_approval":
+        raise PermissionError("Run is not awaiting plan approval")
+    project = get_project(run.project_id)
+    session = get_session(run.session_id)
+    if not project or not session:
+        raise ValueError("not_found")
+    from app.agents.planner import PlannerAgent
+    from app.graph.nodes import persist_run
+
+    persist_run(run_id, phase=phases.PLANNING, status="awaiting_plan_approval")
+    plan = PlannerAgent().run(
+        {
+            "user_request": session.user_request,
+            "project_id": project.id,
+            "session_id": session.id,
+            "requirements": project.requirements,
+            "technology_preferences": project.technology_preferences,
+            "evaluation_criteria": project.evaluation_criteria,
+            "demo_scenario": run.demo_scenario,
+            "feedback": {"user_modifications": instructions, "previous_plan": run.plan},
+        }
+    )
+    snapshot = run.graph_snapshot or {}
+    snapshot["plan"] = plan
+    persist_run(
+        run_id,
+        plan=plan,
+        plan_approved=False,
+        phase=phases.AWAITING_PLAN_APPROVAL,
+        status="awaiting_plan_approval",
+        graph_snapshot=snapshot,
+    )
+    episodic_memory.record_event(
+        run_id=run_id,
+        session_id=run.session_id,
+        project_id=run.project_id,
+        agent="planner",
+        event="plan.modified",
+        status="COMPLETED",
+        payload={"instructions": instructions, "project_goal": plan.get("project_goal")},
+    )
+    return plan
+
+
+def agent_execution_stats() -> dict[str, Any]:
+    db = get_db()
+    try:
+        outputs = list(db.scalars(select(AgentOutput).order_by(AgentOutput.id.desc()).limit(400)))
+        runs = list(db.scalars(select(WorkflowRun).order_by(WorkflowRun.created_at.desc()).limit(50)))
+    finally:
+        db.close()
+    by_agent: dict[str, list] = {"planner": [], "coder": [], "tester": [], "reviewer": []}
+    for row in outputs:
+        if row.agent in by_agent:
+            by_agent[row.agent].append(row)
+    def _planner():
+        items = by_agent["planner"]
+        last = items[0] if items else None
+        approved = sum(1 for r in runs if r.plan_approved)
+        awaiting = sum(1 for r in runs if r.status == "awaiting_plan_approval")
+        return {
+            "last_run": last.run_id if last else None,
+            "plans_generated": len(items),
+            "approved_runs": approved,
+            "awaiting_approval": awaiting,
+            "approval_status": "awaiting" if awaiting else ("approved" if approved else "none"),
+        }
+
+    def _coder():
+        items = by_agent["coder"]
+        files = 0
+        failures = 0
+        for row in items:
+            files += len(row.output.get("generated_files") or row.output.get("files_created") or [])
+            if row.output.get("wrote_files") is False or row.output.get("errors"):
+                failures += 1
+        return {"runs": len(items), "files_generated": files, "failures": failures, "last_run": items[0].run_id if items else None}
+
+    def _tester():
+        items = by_agent["tester"]
+        executed = sum(int((row.output or {}).get("tests_run") or 0) for row in items)
+        passed = sum(1 for row in items if (row.output or {}).get("status") == "PASS")
+        failed = sum(1 for row in items if (row.output or {}).get("status") == "FAIL")
+        return {"runs": len(items), "tests_executed": executed, "pass": passed, "fail": failed, "last_run": items[0].run_id if items else None}
+
+    def _reviewer():
+        items = by_agent["reviewer"]
+        issues = 0
+        for row in items:
+            issues += len((row.output or {}).get("issues") or [])
+        completed = len(items)
+        return {"reviews_completed": completed, "issues_found": issues, "last_run": items[0].run_id if items else None}
+
+    return {"planner": _planner(), "coder": _coder(), "tester": _tester(), "reviewer": _reviewer()}

@@ -7,6 +7,8 @@ AgentName = Literal["planner", "coder", "tester", "reviewer", "system", "evaluat
 RunStatus = Literal[
     "queued",
     "running",
+    "awaiting_plan_approval",
+    "evaluation_passed",
     "completed",
     "failed",
     "cancelled",
@@ -67,15 +69,27 @@ class WorkflowRunOut(BaseModel):
     project_id: str
     session_id: str
     status: str
+    phase: str = "RECEIVED"
+    plan: dict[str, Any] | None = None
+    plan_approved: bool = False
     demo_mode: bool
     demo_scenario: str = ""
     iteration_count: int
     max_iterations: int
     error_message: str = ""
     final_output: dict[str, Any] | None = None
+    preview: dict[str, Any] | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
     created_at: datetime
+
+
+class PlanModifyRequest(BaseModel):
+    instructions: str = Field(..., min_length=2, max_length=8000)
+
+
+class PlanRejectRequest(BaseModel):
+    reason: str = Field(default="", max_length=4000)
 
 
 class AgentEventOut(BaseModel):

@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Brain, Code2, FlaskConical, ScanSearch } from "lucide-react";
+import { api } from "@/lib/api";
 
 const agents = [
   {
@@ -36,24 +38,42 @@ const agents = [
 ];
 
 export default function AgentsPage() {
+  const [stats, setStats] = useState<Record<string, Record<string, unknown>> | null>(null);
+
+  useEffect(() => {
+    api.agents.stats().then(setStats).catch(() => setStats(null));
+  }, []);
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Agents</h1>
       <div className="grid gap-4 md:grid-cols-2">
-        {agents.map((a) => (
-          <Link key={a.slug} href={`/agents/${a.slug}`}>
-            <Card className="h-full transition hover:border-foreground/30">
-              <a.icon className="h-5 w-5 text-muted-foreground" />
-              <h2 className="mt-3 text-lg font-semibold">{a.title}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{a.purpose}</p>
-              <ul className="mt-3 list-disc pl-4 text-sm text-muted-foreground">
-                {a.responsibilities.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </Card>
-          </Link>
-        ))}
+        {agents.map((a) => {
+          const live = stats?.[a.slug] || {};
+          return (
+            <Link key={a.slug} href={`/agents/${a.slug}`}>
+              <Card className="h-full transition hover:border-foreground/30">
+                <a.icon className="h-5 w-5 text-muted-foreground" />
+                <h2 className="mt-3 text-lg font-semibold">{a.title}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{a.purpose}</p>
+                <ul className="mt-3 list-disc pl-4 text-sm text-muted-foreground">
+                  {a.responsibilities.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+                <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                  {Object.entries(live).map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-muted-foreground">{k.replaceAll("_", " ")}</dt>
+                      <dd className="font-medium">{v === null || v === undefined ? "—" : String(v)}</dd>
+                    </div>
+                  ))}
+                  {!stats && <p className="col-span-2 text-muted-foreground">Execution history loads from the backend.</p>}
+                </dl>
+              </Card>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

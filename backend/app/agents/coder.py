@@ -6,6 +6,7 @@ from typing import Any
 from app.agents.base import BaseAgent
 from app.agents.llm import CODER_SYSTEM, get_llm, parse_json_payload, demo_coder_files
 from app.graph.scenarios import coder_files_for_scenario, normalize_scenario
+from app.runtime.detect import detect_app_type
 from app.services.git_svc import git_service
 from app.services.workspace import workspace_service
 
@@ -77,7 +78,9 @@ class CoderAgent(BaseAgent):
                 usage = {**usage, "parse_error": True}
 
         written: list[str] = []
+        modified: list[str] = []
         errors: list[str] = []
+        before = set(workspace_service.existing_files(project_id))
         for item in files:
             rel = str(item.get("path", "")).strip()
             content = str(item.get("content", ""))
@@ -86,6 +89,8 @@ class CoderAgent(BaseAgent):
             try:
                 path = workspace_service.write_file(project_id, rel, content)
                 written.append(path)
+                if rel in before:
+                    modified.append(rel)
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{rel}: {exc}")
 
@@ -103,12 +108,21 @@ class CoderAgent(BaseAgent):
             pass
 
         created = bool(verified)
+        detected = detect_app_type(project_dir) if created else {}
+        app_type = str(detected.get("app_type") or "unknown")
         result = {
             "agent": self.name,
             "generated_files": verified,
             "files_on_disk": on_disk,
-            "files_created": created,
+            "files_created": verified,
+            "files_modified": modified,
+            "project_path": str(project_dir) if created else "",
             "workspace": str(project_dir) if created else "",
+            "entrypoint": detected.get("entry") or ("src.api:app" if "src/api.py" in on_disk else ""),
+            "run_command": "python -m uvicorn src.api:app --host 127.0.0.1 --port <assigned>",
+            "test_command": "python -m pytest tests -q",
+            "project_type": app_type,
+            "wrote_files": created,
             "errors": errors,
             "notes": notes,
             "usage": usage,

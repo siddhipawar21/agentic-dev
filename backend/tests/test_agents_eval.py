@@ -6,7 +6,7 @@ from app.agents.tester import TesterAgent
 from app.agents.reviewer import ReviewerAgent
 from app.evaluation.feedback import build_feedback, should_stop
 from app.evaluation.harness import evaluation_harness
-from app.graph.orchestrator import _after_eval, _after_memory, _after_tester
+from app.graph.orchestrator import _after_eval, _after_memory, _after_planner, _after_tester
 
 
 def test_planner_returns_structure():
@@ -20,6 +20,10 @@ def test_planner_returns_structure():
     )
     assert "project_goal" in plan
     assert isinstance(plan["tasks"], list)
+    assert isinstance(plan["apis"], list)
+    assert isinstance(plan["files"], list)
+    assert "backend" in plan
+    assert not str(plan["project_goal"]).startswith("{")
     assert plan.get("demo_simulated") is True
 
 
@@ -34,7 +38,7 @@ def test_coder_writes_workspace(tmp_path, monkeypatch):
         }
     )
     assert result["generated_files"]
-    assert result["files_created"] is True
+    assert result["wrote_files"] is True
     from app.services.workspace import workspace_service
 
     on_disk = workspace_service.existing_files("coder-test")
@@ -68,8 +72,9 @@ def test_real_mode_coder_does_not_write_demo_fallback(monkeypatch):
             "plan": {},
         }
     )
-    assert result["files_created"] is False
+    assert result["wrote_files"] is False
     assert result["generated_files"] == []
+    assert result["files_created"] == []
     from app.services.workspace import workspace_service
 
     assert workspace_service.existing_files("real-no-fallback") == []
@@ -166,6 +171,9 @@ def test_evaluation_requires_executed_passing_tests(tmp_path):
 def test_graph_routing():
     assert _after_memory({"skip_to": "coder"}) == "coder"
     assert _after_memory({"cancelled": True}) == "end"
+    assert _after_planner({"plan_approved": False}) == "await_approval"
+    assert _after_planner({"plan_approved": True}) == "coder"
+    assert _after_planner({"cancelled": True}) == "end"
     assert _after_tester({"test_results": {"status": "FAIL"}}) == "evaluation"
     assert _after_tester({"test_results": {"status": "PASS"}}) == "reviewer"
     assert _after_eval({"evaluation_result": {"status": "PASS"}}) == "pass"

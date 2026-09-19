@@ -157,7 +157,9 @@ FastAPI auto-generates OpenAPI at `/docs` and `/redoc`.
 Key routes:
 
 - `POST /api/projects` `GET /api/projects` `GET /api/projects/{project_id}`
-- `POST /api/workflow/run` `GET /api/workflow/{run_id}` `GET /api/workflow/{run_id}/status` `GET /api/workflow/{run_id}/events` `GET /api/workflow/{run_id}/stream` `POST /api/workflow/{run_id}/cancel`
+- `POST /api/workflow/run` `GET /api/workflow/{run_id}` `GET /api/workflow/{run_id}/status` `GET /api/workflow/{run_id}/plan` `POST /api/workflow/{run_id}/plan/approve` `POST /api/workflow/{run_id}/plan/reject` `POST /api/workflow/{run_id}/plan/modify`
+- `GET /api/workflow/{run_id}/events` `GET /api/workflow/{run_id}/files` `GET /api/workflow/{run_id}/logs` `GET /api/workflow/{run_id}/stream` `POST /api/workflow/{run_id}/cancel`
+- `GET /api/workflow/{run_id}/preview` `POST /api/workflow/{run_id}/preview/start` `POST /api/workflow/{run_id}/preview/restart` `POST /api/workflow/{run_id}/preview/stop` `GET /api/workflow/{run_id}/preview/status`
 - `GET /api/memory/{project_id}` `POST /api/memory/search`
 - `GET /api/evaluation/{run_id}`
 - `GET /api/workflow/{run_id}/artifact` (zip; only after completed evaluation PASS with files on disk)

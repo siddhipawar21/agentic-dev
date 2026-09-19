@@ -23,6 +23,15 @@ class SemanticMemory:
             metadata={"hnsw:space": "cosine"},
         )
 
+    def reopen(self) -> None:
+        settings = get_settings()
+        settings.chroma_dir.mkdir(parents=True, exist_ok=True)
+        self._client = chromadb.PersistentClient(path=str(settings.chroma_dir))
+        self._collection = self._client.get_or_create_collection(
+            name="project_semantic_memory",
+            metadata={"hnsw:space": "cosine"},
+        )
+
     def store_memory(
         self,
         content: str,

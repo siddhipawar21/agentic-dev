@@ -70,6 +70,9 @@ def test_plan_preview_endpoint(client):
     assert res.status_code == 200
     body = res.json()
     assert "project_goal" in body["plan"]
+    assert not str(body["plan"]["project_goal"]).startswith("{")
+    assert body["plan"].get("apis")
+    assert body["plan"].get("backend")
     assert body["identity"][0] == "PLAN"
     assert body["demo_mode"] is True
 

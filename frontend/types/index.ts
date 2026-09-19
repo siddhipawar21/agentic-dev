@@ -15,6 +15,9 @@ export type WorkflowRun = {
   project_id: string;
   session_id: string;
   status: string;
+  phase?: string;
+  plan?: Record<string, unknown> | null;
+  plan_approved?: boolean;
   demo_mode: boolean;
   demo_scenario?: string;
   iteration_count: number;

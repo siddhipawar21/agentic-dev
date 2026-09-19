@@ -137,8 +137,11 @@ class PythonRunner(ApplicationRunner):
         return disk or joined
 
 
-def wait_healthy(runner: PythonRunner, port: int, timeout: float = 12) -> bool:
-    deadline = time.time() + timeout
+def wait_healthy(runner: PythonRunner, port: int, timeout: float | None = None) -> bool:
+    from app.config import get_settings
+
+    limit = timeout if timeout is not None else float(get_settings().preview_start_timeout)
+    deadline = time.time() + limit
     while time.time() < deadline:
         if runner.health_check(port):
             return True

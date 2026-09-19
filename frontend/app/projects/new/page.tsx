@@ -10,12 +10,16 @@ import { toast } from "sonner";
 type ScenarioId = "successful_run" | "test_failure" | "reviewer_failure" | "evaluation_failure" | "memory_retrieval";
 
 const SCENARIOS: { id: ScenarioId; title: string; flow: string; request: string; name: string; maxIterations: number }[] = [
-  { id: "successful_run", title: "Successful Run", flow: "Planner → Coder → Tester → Reviewer → Evaluation PASS → live preview", name: "Demo: Student Management API", request: "Build a Student Management REST API with create, list, get, update, delete, pytest, and README.", maxIterations: 3 },
+  { id: "successful_run", title: "Successful Run", flow: "Planner → approval → Coder → Tester → Reviewer → Evaluation PASS → live preview", name: "Demo: Student Management API", request: "Build a REST API for managing student records with CRUD operations, validation, and tests.", maxIterations: 3 },
   { id: "test_failure", title: "Test Failure", flow: "Tester FAIL → feedback → Coder re-execution → PASS", name: "Demo: Test failure then recovery", request: "Build student records with tests. First coding pass should fail pytest, then recover.", maxIterations: 3 },
   { id: "reviewer_failure", title: "Reviewer Failure", flow: "Reviewer FAIL → re-review → PASS", name: "Demo: Reviewer failure then recovery", request: "Build student records, demonstrate a reviewer rejection, then a successful re-review.", maxIterations: 3 },
   { id: "evaluation_failure", title: "Evaluation Failure", flow: "Evaluation FAIL → Coder restores README → PASS", name: "Demo: Evaluation failure then recovery", request: "Build student records that fail evaluation on missing README, then recover.", maxIterations: 3 },
   { id: "memory_retrieval", title: "Memory Retrieval", flow: "SQLite + ChromaDB retrieval then successful run", name: "Demo: Memory-grounded development", request: "Continue student records using prior memory about StudentStore, pytest, and README.", maxIterations: 3 },
 ];
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -23,8 +27,26 @@ export default function NewProjectPage() {
   const [error, setError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId>("successful_run");
   const [plan, setPlan] = useState<Record<string, unknown> | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [changes, setChanges] = useState("");
   const selected = useMemo(() => SCENARIOS.find((s) => s.id === scenario) || SCENARIOS[0], [scenario]);
+
+  async function waitForPlan(id: string) {
+    for (let i = 0; i < 80; i += 1) {
+      const st = await api.workflow.status(id);
+      if (st.status === "awaiting_plan_approval") {
+        const preview = await api.workflow.getPlan(id);
+        setPlan(preview.plan);
+        setRunId(id);
+        return;
+      }
+      if (st.status === "failed" || st.status === "cancelled") {
+        throw new Error(st.error_message || `Run ${st.status} before a plan was ready`);
+      }
+      await sleep(250);
+    }
+    throw new Error("Timed out waiting for the planner to pause for approval");
+  }
 
   async function createAndPlan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,10 +65,14 @@ export default function NewProjectPage() {
         max_iterations: Number(fd.get("max_iterations") || selected.maxIterations),
         user_request,
       });
-      setProjectId(project.id);
-      const preview = await api.workflow.plan({ project_id: project.id, user_request, demo_scenario: scenario });
-      setPlan(preview.plan);
-      toast.message("Plan preview ready — approve to execute LangGraph");
+      const run = await api.workflow.run({
+        project_id: project.id,
+        user_request,
+        max_iterations: Number(fd.get("max_iterations") || selected.maxIterations),
+        demo_scenario: scenario,
+      });
+      await waitForPlan(run.id);
+      toast.message("PLAN READY FOR REVIEW");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create plan");
     } finally {
@@ -55,19 +81,29 @@ export default function NewProjectPage() {
   }
 
   async function approve() {
-    if (!projectId) return;
+    if (!runId) return;
     setBusy(true);
     try {
-      const run = await api.workflow.run({
-        project_id: projectId,
-        user_request: String((plan?.project_goal as string) || selected.request),
-        max_iterations: selected.maxIterations,
-        demo_scenario: scenario,
-      });
-      toast.message("Workflow started");
-      router.push(`/runs/${run.id}`);
+      await api.workflow.approvePlan(runId);
+      toast.message("Plan approved — Coder is starting");
+      router.push(`/runs/${runId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start run");
+      setError(err instanceof Error ? err.message : "Could not approve plan");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestChanges() {
+    if (!runId || !changes.trim()) return;
+    setBusy(true);
+    try {
+      const updated = await api.workflow.modifyPlan(runId, changes.trim());
+      setPlan(updated.plan);
+      setChanges("");
+      toast.message("Plan revised — still awaiting approval");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not modify plan");
     } finally {
       setBusy(false);
     }
@@ -78,14 +114,13 @@ export default function NewProjectPage() {
     setError(null);
     try {
       const project = await api.projects.demoStudent();
-      const preview = await api.workflow.plan({
+      const run = await api.workflow.run({
         project_id: project.id,
-        user_request: "Build a Student Management REST API with CRUD, tests, and README.",
+        user_request: "Build a REST API for managing student records with CRUD operations, validation, and tests.",
         demo_scenario: "successful_run",
       });
-      setProjectId(project.id);
-      setPlan(preview.plan);
-      toast.message("Student Management API plan is ready");
+      await waitForPlan(run.id);
+      toast.message("Student Management API plan is ready for approval");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Demo template failed");
     } finally {
@@ -93,12 +128,19 @@ export default function NewProjectPage() {
     }
   }
 
+  const apis = (plan?.apis as Array<{ method?: string; path?: string }>) || [];
+  const files = (plan?.files as string[]) || [];
+  const testing = (plan?.testing as string[]) || [];
+  const evaluation = (plan?.evaluation as string[]) || [];
+  const backend = (plan?.backend as Record<string, string>) || {};
+  const frontend = (plan?.frontend as Record<string, unknown>) || {};
+
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
       <form className="space-y-4" onSubmit={createAndPlan}>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">New development request</h1>
-          <Badge tone="demo">PLAN → EXECUTE → VERIFY</Badge>
+          <Badge tone="demo">PLAN → APPROVE → EXECUTE → VERIFY</Badge>
         </div>
         <Button type="button" variant="outline" onClick={() => void tryDemo()} disabled={busy}>
           Try Demo Project — Student Management API
@@ -145,20 +187,43 @@ export default function NewProjectPage() {
         <Button type="submit" variant="accent" disabled={busy}>{busy ? "Planning…" : "Generate plan preview"}</Button>
       </form>
       <Card>
-        <h2 className="text-sm font-semibold">Plan preview</h2>
-        {!plan && <p className="mt-3 text-sm text-muted-foreground">The Planner runs first. Approve the plan to start Coder → Tester → Reviewer → Evaluation.</p>}
+        <h2 className="text-sm font-semibold">PLAN READY FOR REVIEW</h2>
+        {!plan && <p className="mt-3 text-sm text-muted-foreground">The Planner runs inside LangGraph and pauses at AWAITING_PLAN_APPROVAL. Approve to start Coder.</p>}
         {plan && (
           <div className="mt-3 space-y-3 text-sm">
-            {plan.demo_simulated ? <Badge tone="demo">DEMO / SIMULATED plan</Badge> : <Badge tone="ok">Live planner</Badge>}
-            <p className="font-medium">{String(plan.project_goal || "")}</p>
-            <ul className="list-disc pl-4 text-muted-foreground">
-              {((plan.tasks as Array<{ title?: string }>) || []).map((t, i) => (
-                <li key={i}>{t.title}</li>
-              ))}
-            </ul>
-            <div className="flex gap-2">
-              <Button onClick={() => void approve()} disabled={busy}>Approve plan & execute</Button>
-              <Button variant="outline" onClick={() => setPlan(null)}>Modify request</Button>
+            {plan.demo_simulated ? <Badge tone="demo">DEMO MODE — plan text simulated, files/tests/preview are real</Badge> : <Badge tone="ok">Live planner</Badge>}
+            <p><span className="font-medium">Project:</span> {String(plan.project_goal || "")}</p>
+            <p><span className="font-medium">Backend:</span> {String(backend.framework || "FastAPI")}</p>
+            <p><span className="font-medium">Database:</span> {String((plan.database as { type?: string } | undefined)?.type || backend.database || "")}</p>
+            <p><span className="font-medium">Frontend:</span> {String(frontend.ui_approach || "None")}</p>
+            {apis.length > 0 && (
+              <div>
+                <p className="font-medium">APIs</p>
+                <ul className="list-disc pl-4 text-muted-foreground">
+                  {apis.map((a, i) => <li key={i}>{a.method} {a.path}</li>)}
+                </ul>
+              </div>
+            )}
+            {files.length > 0 && (
+              <div>
+                <p className="font-medium">Files</p>
+                <ul className="list-disc pl-4 text-muted-foreground">
+                  {files.map((f) => <li key={f}>{f}</li>)}
+                </ul>
+              </div>
+            )}
+            {testing.length > 0 && (
+              <p><span className="font-medium">Testing:</span> {testing.join(", ")}</p>
+            )}
+            {evaluation.length > 0 && (
+              <p><span className="font-medium">Evaluation:</span> {evaluation.join("; ")}</p>
+            )}
+            <label className="block text-xs font-medium">Request changes
+              <textarea value={changes} onChange={(e) => setChanges(e.target.value)} rows={3} placeholder="Add authentication. Use PostgreSQL instead of SQLite." className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void approve()} disabled={busy}>Approve & Start Development</Button>
+              <Button variant="outline" onClick={() => void requestChanges()} disabled={busy || !changes.trim()}>Request Changes</Button>
             </div>
           </div>
         )}

@@ -27,3 +27,6 @@ class WorkflowState(TypedDict, total=False):
     last_error: str
     skip_to: str
     demo_scenario: str
+    plan_approved: bool
+    phase: str
+    approval_notes: str

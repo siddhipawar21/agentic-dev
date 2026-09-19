@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     prefer_docker: bool = False
 
     memory_storage_mode: Literal["local", "cloud"] = "local"
+    preview_start_timeout: int = Field(default=30, ge=5, le=120)
 
     image_api_key: str = ""
     audio_api_key: str = ""

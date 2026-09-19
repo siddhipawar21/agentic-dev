@@ -56,9 +56,25 @@ export const api = {
       req<WorkflowRun>("/api/workflow/run", { method: "POST", body: JSON.stringify(body) }),
     list: () => req<WorkflowRun[]>("/api/workflow"),
     get: (id: string) => req<WorkflowRun>(`/api/workflow/${id}`),
-    status: (id: string) => req<{ status: string; iteration_count: number; max_iterations: number; demo_mode: boolean; demo_scenario?: string; error_message: string }>(`/api/workflow/${id}/status`),
+    status: (id: string) => req<{ status: string; phase?: string; plan_approved?: boolean; iteration_count: number; max_iterations: number; demo_mode: boolean; demo_scenario?: string; error_message: string }>(`/api/workflow/${id}/status`),
     events: (id: string) => req<AgentEvent[]>(`/api/workflow/${id}/events`),
     outputs: (id: string) => req<{ outputs: { agent: string; iteration: number; output: Record<string, unknown> }[] }>(`/api/workflow/${id}/outputs`),
+    getPlan: (id: string) =>
+      req<{ run_id: string; project_id: string; status: string; phase: string; plan_approved: boolean; plan: Record<string, unknown> }>(
+        `/api/workflow/${id}/plan`,
+      ),
+    approvePlan: (id: string) => req<WorkflowRun>(`/api/workflow/${id}/plan/approve`, { method: "POST" }),
+    rejectPlan: (id: string, reason?: string) =>
+      req<WorkflowRun>(`/api/workflow/${id}/plan/reject`, { method: "POST", body: JSON.stringify({ reason: reason || "" }) }),
+    modifyPlan: (id: string, instructions: string) =>
+      req<{ plan: Record<string, unknown>; phase: string }>(`/api/workflow/${id}/plan/modify`, {
+        method: "POST",
+        body: JSON.stringify({ instructions }),
+      }),
+    preview: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/status`),
+    previewStart: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/start`, { method: "POST" }),
+    previewRestart: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/restart`, { method: "POST" }),
+    previewStop: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/stop`, { method: "POST" }),
     cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),
     streamUrl: (id: string) => `${API_URL}/api/workflow/${id}/stream`,
     artifactUrl: (id: string) => `${API_URL}/api/workflow/${id}/artifact`,
@@ -80,6 +96,9 @@ export const api = {
     logs: (id: string) => req<{ log: string }>(`/api/runtime/${id}/logs`),
     probe: (id: string, body: { method: string; path: string; json_body?: unknown }) =>
       req<Record<string, unknown>>(`/api/runtime/${id}/probe`, { method: "POST", body: JSON.stringify(body) }),
+  },
+  agents: {
+    stats: () => req<Record<string, Record<string, unknown>>>("/api/agents/stats"),
   },
   memoryStatus: () => req<Record<string, unknown>>("/api/memory/status"),
   creationTools: () => req<{ tools: Array<{ name: string; configured: boolean; media: string }> }>("/api/creation/tools"),

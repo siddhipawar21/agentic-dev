@@ -65,37 +65,67 @@ class RuntimeService:
         state = sess.get("state") or "RUNNING"
         if state == "RUNNING" and port and not healthy:
             state = "FAILED"
-        preview = f"/api/runtime/{project_id}/proxy{sess.get('open_path') or '/'}" if state in {"RUNNING", "STARTING"} else None
+        preview = f"/api/runtime/{project_id}/proxy{sess.get('open_path') or '/'}" if state in {"RUNNING", "STARTING"} and healthy else None
+        if state in {"RUNNING", "STARTING"} and not healthy and port:
+            preview = None
+        health = "healthy" if healthy else ("starting" if state == "STARTING" else "unhealthy")
+        if sess.get("lifecycle") == "FAILED" or state == "FAILED":
+            health = "unhealthy"
         return {
             "project_id": project_id,
+            "run_id": sess.get("run_id"),
             "state": state,
+            "lifecycle": sess.get("lifecycle") or state,
             "app_type": sess.get("app_type"),
             "port": port,
-            "health": "healthy" if healthy else ("starting" if state == "STARTING" else "unhealthy"),
-            "preview_url": preview,
+            "pid": sess.get("pid") or (sess.get("handle") or {}).get("pid"),
+            "health": health,
+            "preview_url": preview if health == "healthy" else None,
             "open_path": sess.get("open_path") or "/",
             "isolation": sess.get("isolation"),
             "logs": self._logs_locked(sess),
             "last_updated": sess.get("last_updated"),
             "error": sess.get("error") or "",
             "docker_available": docker_available(),
+            "execution_mode": "DOCKER_MODE" if sess.get("isolation") == "docker" else "RESTRICTED_LOCAL_MODE",
             "cmd": sess.get("cmd"),
             "demo_simulated": False,
         }
 
-    def start(self, project_id: str) -> dict[str, Any]:
+    def restart(self, project_id: str) -> dict[str, Any]:
+        self.stop(project_id)
+        return self.start(project_id, force=True)
+
+    def start(self, project_id: str, *, force: bool = False, run_id: str | None = None) -> dict[str, Any]:
+        logger = __import__("logging").getLogger(__name__)
+        if not force:
+            reused = self._reuse_if_healthy(project_id)
+            if reused:
+                logger.info("preview reuse project_id=%s port=%s pid=%s", project_id, reused.get("port"), reused.get("pid"))
+                return reused
+        elif self._sessions.get(project_id):
+            self.stop(project_id)
         root = workspace_service.project_dir(project_id)
         detected = detect_app_type(root)
         if not detected.get("files"):
             raise FileNotFoundError("No generated files exist on disk")
-        self.stop(project_id)
         port = self._alloc_port()
+        logger.info(
+            "preview start project_id=%s run_id=%s app_type=%s port=%s timeout=%s",
+            project_id,
+            run_id,
+            detected.get("app_type"),
+            port,
+            get_settings().preview_start_timeout,
+        )
         now = datetime.now(timezone.utc).isoformat()
         with _lock:
             self._sessions[project_id] = {
-                "state": "BUILDING",
+                "state": "STARTING",
+                "lifecycle": "STARTING",
                 "app_type": detected["app_type"],
                 "port": port,
+                "run_id": run_id,
                 "open_path": detected.get("preview_path") or "/",
                 "last_updated": now,
                 "error": "",
@@ -107,6 +137,7 @@ class RuntimeService:
         with _lock:
             sess = self._sessions[project_id]
             sess["state"] = "STARTING"
+            sess["lifecycle"] = "STARTING"
             sess["log"] = (sess.get("log") or "") + f"$ install\n{install.get('log')}\n"
             sess["last_updated"] = datetime.now(timezone.utc).isoformat()
         if detected["app_type"] in {"node", "nextjs", "vite"}:
@@ -118,6 +149,7 @@ class RuntimeService:
                 sess = self._sessions[project_id]
                 sess.update(handle)
                 sess["state"] = "RUNNING"
+                sess["lifecycle"] = "HEALTHY"
                 sess["isolation"] = "static-proxy"
                 sess["port"] = None
                 self._used_ports.discard(port)
@@ -141,21 +173,35 @@ class RuntimeService:
                     raise RuntimeError(install.get("log") or "install failed")
                 handle = runner.start(root, port)
                 isolation = handle.get("isolation") or "restricted-subprocess"
-            ok = wait_healthy(self.python, port)
             with _lock:
                 sess = self._sessions[project_id]
                 sess.update({k: v for k, v in handle.items() if k != "proc" or True})
                 sess["handle"] = handle
                 sess["isolation"] = isolation
                 sess["port"] = port
+                sess["pid"] = handle.get("pid")
                 sess["cmd"] = handle.get("cmd")
+                sess["lifecycle"] = "PROCESS_STARTED"
+                sess["log"] = (sess.get("log") or "") + f"$ process started pid={handle.get('pid')} port={port}\n"
+            logger.info("preview process_started project_id=%s pid=%s port=%s cmd=%s", project_id, handle.get("pid"), port, handle.get("cmd"))
+            with _lock:
+                self._sessions[project_id]["lifecycle"] = "WAITING_FOR_HEALTH"
+            ok = wait_healthy(self.python, port)
+            with _lock:
+                sess = self._sessions[project_id]
                 if ok:
                     sess["state"] = "RUNNING"
+                    sess["lifecycle"] = "HEALTHY"
                     sess["error"] = ""
                     sess["log"] = (sess.get("log") or "") + f"$ start {isolation} 127.0.0.1:{port}\nApplication started.\n"
+                    logger.info("preview healthy project_id=%s port=%s", project_id, port)
                 else:
                     sess["state"] = "FAILED"
+                    sess["lifecycle"] = "FAILED"
+                    stderr = self._logs_locked(sess)[-2000:]
                     sess["error"] = "Process started but health check on 127.0.0.1 failed."
+                    sess["log"] = (sess.get("log") or "") + f"HEALTH CHECK FAILED\n{stderr}\n"
+                    logger.warning("preview health failed project_id=%s port=%s logs=%s", project_id, port, stderr[-500:])
                 sess["last_updated"] = datetime.now(timezone.utc).isoformat()
         except Exception as exc:  # noqa: BLE001
             self._fail(project_id, str(exc))
@@ -227,9 +273,32 @@ class RuntimeService:
             if not sess:
                 return
             sess["state"] = "FAILED"
+            sess["lifecycle"] = "FAILED"
             sess["error"] = error
             sess["log"] = (sess.get("log") or "") + f"ERROR: {error}\n"
             sess["last_updated"] = datetime.now(timezone.utc).isoformat()
+
+    def _reuse_if_healthy(self, project_id: str) -> dict[str, Any] | None:
+        with _lock:
+            sess = self._sessions.get(project_id)
+        if not sess:
+            return None
+        handle = sess.get("handle") or {}
+        proc = handle.get("proc")
+        alive = proc is not None and getattr(proc, "poll", lambda: 0)() is None
+        port = sess.get("port")
+        if sess.get("state") in {"STARTING", "BUILDING"}:
+            return self.status(project_id)
+        if alive and port and self.python.health_check(int(port)):
+            with _lock:
+                sess["state"] = "RUNNING"
+                sess["lifecycle"] = "HEALTHY"
+                sess["error"] = ""
+            return self.status(project_id)
+        if sess.get("app_type") == "static" and sess.get("state") == "RUNNING":
+            return self.status(project_id)
+        self.stop(project_id)
+        return None
 
     def _alloc_port(self) -> int:
         with _lock:

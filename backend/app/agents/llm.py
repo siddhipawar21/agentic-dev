@@ -10,12 +10,25 @@ logger = logging.getLogger(__name__)
 
 
 PLANNER_SYSTEM = """You are the Planner Agent in a multi-agent software development system.
-Analyze the user request and return ONLY valid JSON with keys:
-project_goal, requirements (list), tasks (list of {id, title, description, owner}),
-dependencies (list), technical_notes (list), expected_output (string),
-creation_tasks (list of {type, prompt} for optional image/audio/video/document/presentation tools; empty if not needed).
+Return ONLY valid JSON (no markdown) with these keys:
+project_goal (string),
+requirements (list of strings),
+frontend (object with pages, components, ui_approach),
+backend (object with framework, services, database),
+database (object with type, models),
+apis (list of {method, path, description}),
+files (list of relative paths),
+tasks (list of {id, title, description, owner}),
+testing (list of strings),
+evaluation (list of strings),
+expected_output (string),
+assumptions (list of strings),
+dependencies (list of strings),
+risks (list of strings),
+technical_notes (list of strings),
+creation_tasks (list of {type, prompt}; empty if unused).
 Owners must be planner, coder, tester, or reviewer. Do not write implementation code.
-If the user asks for a website plus a hero image, include a software task and an image creation_task."""
+Do not dump the raw input JSON into project_goal. Summarize the user's actual software request."""
 
 CODER_SYSTEM = """You are the Coder Agent. You must produce a complete, runnable project as files.
 Return ONLY valid JSON:
@@ -133,28 +146,108 @@ def parse_json_payload(text: str) -> dict[str, Any]:
     raise ValueError("Model did not return valid JSON")
 
 
+def _planner_user_request(user: str) -> str:
+    text = (user or "").strip()
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict):
+            req = str(data.get("user_request") or data.get("requirements") or "").strip()
+            if req:
+                return req
+    except json.JSONDecodeError:
+        pass
+    return text
+
+
 def demo_plan(user: str) -> dict[str, Any]:
-    snippet = user[:180].replace("\n", " ")
+    request = _planner_user_request(user)
+    lowered = request.lower()
+    student = any(k in lowered for k in ("student", "crud", "rest api", "management api"))
+    extra_notes: list[str] = []
+    if "jwt" in lowered or "auth" in lowered:
+        extra_notes.append("Include authentication constraints from the current request.")
+    if "role" in lowered:
+        extra_notes.append("Extend access control with role-based rules from prior context if memory is present.")
+    goal = (
+        "Create a REST API for managing student records."
+        if student
+        else (request.split(".")[0][:240] or "Implement the requested software with tests.")
+    )
+    apis = [
+        {"method": "GET", "path": "/students", "description": "List all students"},
+        {"method": "POST", "path": "/students", "description": "Create a student"},
+        {"method": "GET", "path": "/students/{id}", "description": "Get one student"},
+        {"method": "PUT", "path": "/students/{id}", "description": "Update a student"},
+        {"method": "DELETE", "path": "/students/{id}", "description": "Delete a student"},
+        {"method": "GET", "path": "/health", "description": "Process health check"},
+    ]
+    files = [
+        "src/__init__.py",
+        "src/records.py",
+        "src/api.py",
+        "tests/test_records.py",
+        "tests/test_api.py",
+        "requirements.txt",
+        "pytest.ini",
+        "README.md",
+    ]
     return {
-        "project_goal": f"Implement the requested software: {snippet}",
+        "project_goal": goal,
         "requirements": [
-            "Expose a small REST-style Python module for the described domain",
-            "Validate inputs and return structured errors",
-            "Include automated tests under tests/",
-            "Document usage in README.md",
+            "CRUD operations for student records",
+            "Input validation with structured errors",
+            "Automated pytest coverage of happy path and not-found cases",
+            "Runnable FastAPI application with a health endpoint",
+            "README documenting tests and how to start the API",
         ],
+        "frontend": {
+            "pages": [],
+            "components": [],
+            "ui_approach": "No product UI. Preview uses the platform API Explorer against the live FastAPI process.",
+        },
+        "backend": {
+            "framework": "FastAPI",
+            "services": ["StudentStore", "Pydantic request models"],
+            "database": "In-process store suitable for SQLite-compatible records",
+        },
+        "database": {
+            "type": "In-memory StudentStore (SQLite-compatible domain model)",
+            "models": ["Student(student_id, name, email)"],
+        },
+        "apis": apis,
+        "files": files,
         "tasks": [
-            {"id": "T1", "title": "Define domain models", "description": "Create core data structures", "owner": "coder"},
-            {"id": "T2", "title": "Implement operations", "description": "CRUD or requested behavior", "owner": "coder"},
-            {"id": "T3", "title": "Write tests", "description": "pytest coverage of happy path and errors", "owner": "coder"},
-            {"id": "T4", "title": "Document", "description": "README with run instructions", "owner": "coder"},
+            {"id": "T1", "title": "Define domain models", "description": "Student dataclass and store", "owner": "coder"},
+            {"id": "T2", "title": "Implement REST endpoints", "description": "CRUD + health on FastAPI", "owner": "coder"},
+            {"id": "T3", "title": "Write tests", "description": "pytest for domain and API", "owner": "coder"},
+            {"id": "T4", "title": "Document", "description": "README with run and test commands", "owner": "coder"},
         ],
-        "dependencies": ["T2 depends on T1", "T3 depends on T2"],
+        "testing": [
+            "CRUD operations",
+            "Validation errors",
+            "Not-found cases",
+            "Health endpoint",
+        ],
+        "evaluation": [
+            "All requested endpoints exist",
+            "pytest must execute and pass",
+            "Generated project must start",
+            "Health check must succeed",
+        ],
+        "expected_output": "A running FastAPI Student Management API with tests, README, and live preview.",
+        "assumptions": [
+            "Demo Mode may simulate planner/coder LLM text, but files, tests, and the process are real.",
+            "No Docker isolation unless Docker is actually available.",
+        ],
+        "dependencies": ["T2 depends on T1", "T3 depends on T2", "uvicorn + fastapi + pytest must be present in the sandbox"],
+        "risks": [
+            "Preview fails if the process cannot bind a port",
+            "Missing packages cannot be pip-installed on the host",
+        ],
         "technical_notes": [
-            "DEMO / SIMULATED plan generated without an LLM provider",
-            "Target a FastAPI service plus pytest so the app can be previewed locally",
+            "DEMO / SIMULATED planner text. Generated files and pytest are real.",
+            *extra_notes,
         ],
-        "expected_output": "A Python FastAPI package with src/, tests/, README.md, and requirements.txt",
         "creation_tasks": [],
         "demo_simulated": True,
     }

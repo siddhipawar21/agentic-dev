@@ -51,6 +51,11 @@ class WorkflowRun(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="queued")
+    phase: Mapped[str] = mapped_column(String(40), default="RECEIVED")
+    plan: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    plan_approved: Mapped[bool] = mapped_column(default=False)
+    graph_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    preview: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     demo_mode: Mapped[bool] = mapped_column(default=True)
     demo_scenario: Mapped[str] = mapped_column(String(40), default="")
     iteration_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -150,12 +155,29 @@ def get_session_factory():
     return _SessionLocal
 
 
+def reset_engine() -> None:
+    global _engine, _SessionLocal
+    if _engine is not None:
+        _engine.dispose()
+    _engine = None
+    _SessionLocal = None
+
+
 def init_db() -> None:
     Base.metadata.create_all(get_engine())
     with get_engine().begin() as conn:
         cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(workflow_runs)")]
-        if "demo_scenario" not in cols:
-            conn.exec_driver_sql("ALTER TABLE workflow_runs ADD COLUMN demo_scenario VARCHAR(40) DEFAULT ''")
+        alters = {
+            "demo_scenario": "ALTER TABLE workflow_runs ADD COLUMN demo_scenario VARCHAR(40) DEFAULT ''",
+            "phase": "ALTER TABLE workflow_runs ADD COLUMN phase VARCHAR(40) DEFAULT 'RECEIVED'",
+            "plan": "ALTER TABLE workflow_runs ADD COLUMN plan JSON",
+            "plan_approved": "ALTER TABLE workflow_runs ADD COLUMN plan_approved BOOLEAN DEFAULT 0",
+            "graph_snapshot": "ALTER TABLE workflow_runs ADD COLUMN graph_snapshot JSON",
+            "preview": "ALTER TABLE workflow_runs ADD COLUMN preview JSON",
+        }
+        for name, sql in alters.items():
+            if name not in cols:
+                conn.exec_driver_sql(sql)
 
 
 def get_db() -> Session:
