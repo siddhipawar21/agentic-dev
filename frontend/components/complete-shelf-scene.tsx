@@ -4,7 +4,13 @@ import { useEffect, useRef } from "react";
 import { CompleteShelfLandingPage } from "@designcodeio/threeui/components/CompleteShelfLandingPage";
 import { useTheme } from "next-themes";
 
-export function CompleteShelfScene({ volumeIndex }: { volumeIndex: number }) {
+export function CompleteShelfScene({
+  volumeIndex,
+  variant = "wallpaper",
+}: {
+  volumeIndex: number;
+  variant?: "wallpaper" | "stage";
+}) {
   const { resolvedTheme } = useTheme();
   const frameRef = useRef<HTMLDivElement>(null);
   const readyRef = useRef(false);
@@ -65,7 +71,7 @@ export function CompleteShelfScene({ volumeIndex }: { volumeIndex: number }) {
   return (
     <div
       ref={frameRef}
-      className="shader-frame"
+      className={variant === "stage" ? "shader-frame shader-frame--stage" : "shader-frame"}
       data-theme={resolvedTheme || "dark"}
       aria-hidden="false"
     >

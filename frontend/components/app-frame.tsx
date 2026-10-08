@@ -21,6 +21,7 @@ function FrameInner({ children }: { children: React.ReactNode }) {
   const [demo, setDemo] = useState(true);
   const path = usePathname();
   const command = path.startsWith("/runs/");
+  const home = path === "/";
   const { volumeIndex } = useActiveRun();
 
   useEffect(() => {
@@ -39,20 +40,24 @@ function FrameInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="relative min-h-screen">
-      <CompleteShelfScene volumeIndex={volumeIndex} />
+    <div className={cn("relative min-h-screen", home && "bg-background")}>
+      {!home && <CompleteShelfScene volumeIndex={volumeIndex} />}
       <div className="relative z-20">
         <TopNav demo={demo} />
       </div>
       <main
         className={cn(
           "relative z-10",
-          command ? "h-[calc(100vh-3.5rem)] px-0 py-0" : "mx-auto max-w-[1280px] px-4 py-6 md:py-8",
+          home
+            ? "w-full px-0 py-0"
+            : command
+              ? "h-[calc(100vh-3.5rem)] px-0 py-0"
+              : "mx-auto max-w-[1280px] px-4 py-6 md:py-8",
         )}
       >
         {children}
       </main>
-      <AssistantDock />
+      {!home && <AssistantDock />}
       <CommandPalette />
       <Toaster richColors position="top-right" />
     </div>
