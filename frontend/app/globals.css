@@ -3,34 +3,35 @@
 @tailwind utilities;
 
 :root {
-  --background: 40 12% 97%;
-  --foreground: 220 16% 12%;
-  --card: 0 0% 100%;
-  --card-foreground: 220 16% 12%;
-  --muted: 40 10% 93%;
-  --muted-foreground: 220 8% 38%;
-  --accent: 222 28% 24%;
-  --accent-foreground: 40 20% 98%;
-  --border: 40 10% 86%;
-  --ring: 222 28% 24%;
-  --primary: 222 28% 16%;
-  --primary-foreground: 40 20% 98%;
+  --background: 36 22% 94%;
+  --foreground: 220 16% 10%;
+  --card: 36 30% 98%;
+  --card-foreground: 220 16% 10%;
+  --muted: 32 14% 90%;
+  --muted-foreground: 220 8% 34%;
+  --accent: 18 52% 53%;
+  --accent-foreground: 36 30% 98%;
+  --border: 32 12% 82%;
+  --ring: 18 52% 53%;
+  --primary: 18 52% 53%;
+  --primary-foreground: 36 30% 98%;
   --destructive: 0 62% 46%;
+  --forge: #c87046;
 }
 
 .dark {
-  --background: 220 12% 7%;
-  --foreground: 40 12% 94%;
-  --card: 220 10% 10%;
-  --card-foreground: 40 12% 94%;
-  --muted: 220 8% 14%;
-  --muted-foreground: 220 8% 64%;
-  --accent: 38 18% 82%;
-  --accent-foreground: 220 16% 10%;
-  --border: 220 8% 18%;
-  --ring: 38 18% 82%;
-  --primary: 40 12% 94%;
-  --primary-foreground: 220 16% 10%;
+  --background: 222 14% 7%;
+  --foreground: 36 22% 94%;
+  --card: 222 12% 11%;
+  --card-foreground: 36 22% 94%;
+  --muted: 220 10% 16%;
+  --muted-foreground: 32 10% 70%;
+  --accent: 18 52% 53%;
+  --accent-foreground: 36 30% 98%;
+  --border: 220 10% 20%;
+  --ring: 18 52% 53%;
+  --primary: 18 48% 62%;
+  --primary-foreground: 222 16% 8%;
   --destructive: 0 55% 52%;
 }
 
@@ -40,22 +41,60 @@ body {
 }
 
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-transparent text-foreground antialiased;
+}
+
+.shader-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: auto;
+}
+
+.shader-frame .threeui-background,
+.shader-frame .landing-page-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #080808;
+}
+
+.dark .shader-frame {
+  filter: none;
+}
+
+html.dark .shader-frame iframe {
+  filter: contrast(1.08) brightness(1.1);
+}
+
+html:not(.dark) .shader-frame iframe {
+  filter: contrast(1.06) saturate(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark .shader-frame iframe,
+  html:not(.dark) .shader-frame iframe {
+    filter: none;
+  }
 }
 
 .wallpaper-fallback {
   background-color: hsl(var(--background));
-  background-image:
-    linear-gradient(180deg, hsl(var(--background)) 0%, transparent 42%),
-    radial-gradient(900px 520px at 82% 8%, hsl(220 14% 48% / 0.16), transparent 58%),
-    radial-gradient(700px 420px at 8% 88%, hsl(38 20% 70% / 0.1), transparent 55%),
-    linear-gradient(to right, hsl(var(--foreground) / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(var(--foreground) / 0.035) 1px, transparent 1px);
-  background-size: auto, auto, auto, 48px 48px, 48px 48px;
 }
 
 .surface {
-  @apply rounded-xl border border-border bg-card/90 shadow-sm;
+  @apply rounded-lg border border-border/70 bg-card/75 shadow-sm backdrop-blur-md;
+}
+
+.panel-glass {
+  @apply rounded-lg border border-border/60 bg-card/70 shadow-glass backdrop-blur-md;
+}
+
+.font-serif {
+  font-family: "Iowan Old Style", Baskerville, "Times New Roman", serif;
 }
 
 *:focus-visible {
@@ -69,5 +108,15 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .shader-frame {
+    height: 52vh;
+    bottom: auto;
+  }
+  body {
+    background-color: hsl(var(--background));
   }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { StreamEvent } from "@/types";
 import { api } from "@/lib/api";
-import { notify } from "@/components/app-frame";
+import { notify } from "@/lib/notify";
 
 export function useWorkflowStream(runId: string | null) {
   const [events, setEvents] = useState<StreamEvent[]>([]);

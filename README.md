@@ -26,13 +26,15 @@ After a **PASS**, the platform starts the generated FastAPI app on a loopback po
 
 ## Command center UI
 
-Desktop uses a three-column layout on a live run: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system.
+The visual identity is the authored ThreeUI Complete Shelf (iframe of `complete-shelf-v2.html`, Three.js r165). Editorial overlays sit on top of that scene. Desktop command center: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system — the 3D shelf stays visible in all three.
+
+Canonical Complete Shelf SHA-256: `606f200fed8602c243f40a11c8c364f0e625c57f80e7c97dc76419da207f198e` (stored as `frontend/public/landing-pages/complete-shelf-v2.canonical.html`). The served HTML remaps volume copy to Planner / Coder / Tester / Reviewer / Evaluation / Memory / Preview and adds a `postMessage` bridge for real workflow selection.
 
 ## Technology stack
 
 Backend: Python, FastAPI, LangGraph, LangChain, OpenAI API (optional), SQLite, ChromaDB, GitHub API (optional), Docker, Git
 
-Frontend: Next.js, React, TypeScript, Tailwind CSS, Framer Motion, React Three Fiber, Lucide, Recharts
+Frontend: Next.js, React, TypeScript, Tailwind CSS, ThreeUI Complete Shelf (Three.js r165), Lucide, Recharts
 
 ## Prerequisites
 

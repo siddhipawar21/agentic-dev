@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Brain, Code2, FlaskConical, ScanSearch } from "lucide-react";
 import { api } from "@/lib/api";
+import { useActiveRun } from "@/components/active-run-provider";
+import { agentPipelineStates } from "@/lib/workflow-visual";
 
 const agents = [
   {
@@ -39,6 +41,8 @@ const agents = [
 
 export default function AgentsPage() {
   const [stats, setStats] = useState<Record<string, Record<string, unknown>> | null>(null);
+  const { run } = useActiveRun();
+  const pipeline = agentPipelineStates(run?.phase, run?.status);
 
   useEffect(() => {
     api.agents.stats().then(setStats).catch(() => setStats(null));
@@ -55,6 +59,10 @@ export default function AgentsPage() {
               <Card className="h-full transition hover:border-foreground/30">
                 <a.icon className="h-5 w-5 text-muted-foreground" />
                 <h2 className="mt-3 text-lg font-semibold">{a.title}</h2>
+                <p className="mt-1 text-xs uppercase tracking-[0.14em] text-[#c87046]">
+                  {pipeline[a.slug as "planner" | "coder" | "tester" | "reviewer"]}
+                  {run ? ` · iter ${run.iteration_count}` : ""}
+                </p>
                 <p className="mt-2 text-sm text-muted-foreground">{a.purpose}</p>
                 <ul className="mt-3 list-disc pl-4 text-sm text-muted-foreground">
                   {a.responsibilities.map((r) => (

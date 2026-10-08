@@ -22,7 +22,14 @@ export default function FilesPage() {
         setFiles(list);
         if (list[0]) setActive(list[0].path);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        const msg = e instanceof Error ? e.message : "Could not load files";
+        setError(
+          msg.toLowerCase().includes("no generated files")
+            ? "No generated files yet. Files appear after the plan is approved and the Coder writes the workspace."
+            : msg,
+        );
+      });
   }, [projectId]);
 
   useEffect(() => {
@@ -68,7 +75,7 @@ export default function FilesPage() {
         </div>
       </Card>
       <Card>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-sm text-muted-foreground">{error}</p>}
         <p className="mb-2 font-mono text-xs text-muted-foreground">{active || "Select a file"}</p>
         <Highlight theme={themes.nightOwl} code={content || "# empty"} language={lang}>
           {({ className, style, tokens, getLineProps, getTokenProps }) => (

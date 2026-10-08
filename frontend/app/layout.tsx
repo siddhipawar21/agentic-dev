@@ -14,8 +14,8 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Aegis Forge — Multi-Agent Software Development",
-  description: "Plan. Code. Test. Review. Evaluate. Persistent memory and an automated evaluation harness.",
+  title: "Aegis Forge — AI Software Engineering Command Center",
+  description: "Plan, approve, build, test, review, evaluate, and run software with specialized AI agents.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

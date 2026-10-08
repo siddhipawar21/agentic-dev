@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/card";
+import { ThemeSelector } from "@/components/theme-toggle";
 
 export default function SettingsPage() {
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
@@ -21,6 +22,15 @@ export default function SettingsPage() {
         API keys are never stored in frontend source. Configure them in <code>.env</code> on the server.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Theme</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Light, dark, and system apply to chrome, overlays, editors, and the Complete Shelf scene. The 3D library stays visible in both modes.
+          </p>
+          <div className="mt-3">
+            <ThemeSelector />
+          </div>
+        </Card>
         <Card>
           <h2 className="font-semibold">LLM provider</h2>
           <p className="mt-2 text-sm">OpenAI via OPENAI_API_KEY and MODEL_NAME.</p>

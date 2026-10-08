@@ -25,7 +25,8 @@ const config: Config = {
         destructive: "hsl(var(--destructive))",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui"],
+        sans: ["var(--font-sans)", "Inter", "ui-sans-serif", "system-ui"],
+        serif: ['"Iowan Old Style"', "Baskerville", '"Times New Roman"', "serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {

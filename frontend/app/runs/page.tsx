@@ -36,6 +36,7 @@ export default function RunsPage() {
               <th className="px-4 py-3">Duration</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Iterations</th>
+              <th className="px-4 py-3">Phase</th>
               <th className="px-4 py-3">Mode</th>
             </tr>
           </thead>
@@ -56,6 +57,7 @@ export default function RunsPage() {
                 <td className="px-4 py-3">
                   {r.iteration_count}/{r.max_iterations}
                 </td>
+                <td className="px-4 py-3 font-mono text-xs">{r.phase || "—"}</td>
                 <td className="px-4 py-3">{r.demo_mode ? <Badge tone="demo">DEMO</Badge> : <Badge tone="ok">REAL</Badge>}</td>
               </tr>
             ))}
