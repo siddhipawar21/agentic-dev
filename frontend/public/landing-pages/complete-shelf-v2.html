@@ -896,6 +896,12 @@
     }
 
 
+
+    .detail-panel { display: none !important; }
+    #inspect { display: none !important; }
+    .selection__copy { display: none !important; }
+    .pointer-label { display: none !important; }
+
     html[data-aegis-theme="dark"] .experience {
       filter: contrast(1.1) brightness(1.12) saturate(1.05);
     }
@@ -4391,6 +4397,14 @@
       if (announce) {
         liveRegion.textContent = `Selected volume ${selectedIndex + 1} of ${BOOKS.length}: ${book.title}. ${book.note}`;
       }
+      try {
+        window.parent.postMessage({
+          type: "aegis-volume",
+          index: selectedIndex,
+          id: book.id,
+          title: book.title
+        }, "*");
+      } catch (error) {}
     }
 
     function populateDetail(book) {

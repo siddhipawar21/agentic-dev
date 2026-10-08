@@ -1,67 +1,105 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/card";
 import { SHELF_VOLUMES } from "@/lib/workflow-visual";
 import { useActiveRun } from "@/components/active-run-provider";
 
 const CompleteShelfScene = dynamic(
   () => import("@/components/complete-shelf-scene").then((m) => m.CompleteShelfScene),
-  { ssr: false },
+  { ssr: false, loading: () => null },
 );
 
-const STEPS = ["REQUEST", "PLAN", "BUILD", "TEST", "REVIEW", "EVALUATE", "RUN"];
+const VOLUME_HREF: Record<string, string> = {
+  planner: "/agents/planner",
+  coder: "/agents/coder",
+  tester: "/agents/tester",
+  reviewer: "/agents/reviewer",
+  evaluation: "/evaluations",
+  memory: "/memory",
+  preview: "/runs",
+};
 
 export default function LandingPage() {
-  const { volumeIndex } = useActiveRun();
+  const { run, project, evals, loading } = useActiveRun();
+  const [selected, setSelected] = useState(0);
+  const volume = SHELF_VOLUMES[selected] ?? SHELF_VOLUMES[0];
+  const latestEval = evals.at(-1);
+  const href = VOLUME_HREF[volume.id] || "/dashboard";
+  const evalHref = run ? `/evaluations/${run.id}` : "/evaluations";
+  const runHref = run ? `/runs/${run.id}` : null;
+
+  const previewLabel = useMemo(() => {
+    const phase = (run?.phase || "").toUpperCase();
+    if (!run) return null;
+    if (phase === "PREVIEW_RUNNING" || phase === "COMPLETED") return "Healthy";
+    if (phase === "STARTING_PREVIEW") return "Starting";
+    return "Not available yet";
+  }, [run]);
+
+  const testSummary = useMemo(() => {
+    const criteria = latestEval?.criteria || [];
+    const tests = criteria.find((c) => String(c.name).toLowerCase().includes("test"));
+    if (!tests) return null;
+    if (tests.passed === true) return "PASS";
+    if (tests.passed === false) return "FAIL";
+    return "Not measured";
+  }, [latestEval]);
 
   return (
     <div className="landing-page">
-      <section className="landing-hero">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-[#c87046]">AI software engineering command center</p>
-        <h1 className="mt-3 font-serif text-5xl tracking-tight md:text-6xl">Aegis Forge</h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-muted-foreground">
-          Describe software. Specialized agents plan, generate, test, review, evaluate, and run it.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg">
-            <Link href="/projects/new">
-              Start development <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button asChild size="lg" variant="outline">
-            <Link href="/dashboard">Open command center</Link>
+      <section className="landing-shelf" aria-label="Aegis Forge Complete Shelf">
+        <CompleteShelfScene variant="stage" onVolumeSelect={setSelected} />
+      </section>
+
+      <section className="landing-context" aria-live="polite">
+        <p className="text-[11px] uppercase tracking-[0.16em] text-[#c87046]">{volume.title}</p>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{volume.purpose}</p>
+        <div className="mt-4">
+          <Button asChild size="sm">
+            <Link href={volume.id === "preview" && runHref ? runHref : href}>Open {volume.title}</Link>
           </Button>
         </div>
       </section>
 
-      <section className="landing-shelf" aria-label="ThreeUI Complete Shelf">
-        <CompleteShelfScene volumeIndex={volumeIndex} variant="stage" />
-      </section>
-
-      <section className="landing-band">
-        <p className="text-[11px] uppercase tracking-[0.18em] text-[#c87046]">Capabilities</p>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {SHELF_VOLUMES.map((v) => (
-            <li key={v.id}>
-              <p className="font-serif text-2xl">{v.title}</p>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{v.purpose}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="landing-band landing-band--pipeline" aria-label="Workflow">
-        <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 font-serif text-lg md:text-xl">
-          {STEPS.map((step, i) => (
-            <li key={step} className="flex items-center gap-3">
-              <span>{step}</span>
-              {i < STEPS.length - 1 && <span className="text-[#c87046]">→</span>}
-            </li>
-          ))}
-        </ol>
+      <section className="landing-actions">
+        <div className="landing-eval">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Evaluation</p>
+          {loading && !run ? (
+            <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
+          ) : latestEval ? (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              {project?.name ? <span>{project.name}</span> : null}
+              <Badge tone={latestEval.status === "PASS" ? "ok" : "bad"}>{latestEval.status}</Badge>
+              {testSummary ? <span className="text-muted-foreground">Tests: {testSummary}</span> : null}
+              {previewLabel ? <span className="text-muted-foreground">Preview: {previewLabel}</span> : null}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">No evaluation available yet.</p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {latestEval ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={evalHref}>Evaluate</Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/projects/new">Start development</Link>
+            </Button>
+          )}
+          {runHref && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={runHref}>View current run</Link>
+            </Button>
+          )}
+          <Button asChild size="sm" variant="outline">
+            <Link href="/dashboard">Open command center</Link>
+          </Button>
+        </div>
       </section>
     </div>
   );

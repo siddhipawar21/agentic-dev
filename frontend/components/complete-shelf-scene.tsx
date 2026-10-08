@@ -5,16 +5,19 @@ import { CompleteShelfLandingPage } from "@designcodeio/threeui/components/Compl
 import { useTheme } from "next-themes";
 
 export function CompleteShelfScene({
-  volumeIndex,
+  volumeIndex = 0,
   variant = "wallpaper",
+  onVolumeSelect,
 }: {
-  volumeIndex: number;
+  volumeIndex?: number;
   variant?: "wallpaper" | "stage";
+  onVolumeSelect?: (index: number) => void;
 }) {
   const { resolvedTheme } = useTheme();
   const frameRef = useRef<HTMLDivElement>(null);
-  const readyRef = useRef(false);
   const lastIndex = useRef<number | null>(null);
+  const selectRef = useRef(onVolumeSelect);
+  selectRef.current = onVolumeSelect;
 
   useEffect(() => {
     const root = frameRef.current;
@@ -31,25 +34,32 @@ export function CompleteShelfScene({
     }
 
     function onMessage(event: MessageEvent) {
-      if (event.data?.type === "aegis-shelf-ready") {
-        readyRef.current = true;
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "aegis-shelf-ready") {
         post({ type: "aegis-theme", mode: resolvedTheme === "light" ? "light" : "dark" });
-        post({ type: "aegis-select", index: volumeIndex, announce: false });
-        lastIndex.current = volumeIndex;
+        if (variant === "wallpaper") {
+          post({ type: "aegis-select", index: volumeIndex, announce: false });
+          lastIndex.current = volumeIndex;
+        }
+      }
+      if (data.type === "aegis-volume" && typeof data.index === "number") {
+        lastIndex.current = data.index;
+        selectRef.current?.(data.index);
       }
     }
 
     window.addEventListener("message", onMessage);
     const frame = iframe();
-    if (frame) {
-      frame.addEventListener("load", () => {
-        readyRef.current = true;
-        post({ type: "aegis-theme", mode: resolvedTheme === "light" ? "light" : "dark" });
-        post({ type: "aegis-select", index: volumeIndex, announce: false });
-      });
-    }
-    return () => window.removeEventListener("message", onMessage);
-  }, [resolvedTheme, volumeIndex]);
+    const onLoad = () => {
+      post({ type: "aegis-theme", mode: resolvedTheme === "light" ? "light" : "dark" });
+    };
+    frame?.addEventListener("load", onLoad);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      frame?.removeEventListener("load", onLoad);
+    };
+  }, [resolvedTheme, volumeIndex, variant]);
 
   useEffect(() => {
     const frame = frameRef.current?.querySelector("iframe");
@@ -61,12 +71,13 @@ export function CompleteShelfScene({
   }, [resolvedTheme]);
 
   useEffect(() => {
+    if (variant !== "wallpaper") return;
     if (lastIndex.current === volumeIndex) return;
     const frame = frameRef.current?.querySelector("iframe");
     if (!frame?.contentWindow) return;
     lastIndex.current = volumeIndex;
     frame.contentWindow.postMessage({ type: "aegis-select", index: volumeIndex, announce: false }, "*");
-  }, [volumeIndex]);
+  }, [volumeIndex, variant]);
 
   return (
     <div
