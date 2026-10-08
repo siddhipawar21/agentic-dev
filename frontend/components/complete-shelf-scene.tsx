@@ -26,7 +26,7 @@ export function CompleteShelfScene({
     if (!root) return;
 
     function iframe(): HTMLIFrameElement | null {
-      return root?.querySelector("iframe") ?? null;
+      return root.querySelector("iframe");
     }
 
     function post(payload: Record<string, unknown>) {
@@ -60,8 +60,6 @@ export function CompleteShelfScene({
     return () => {
       window.removeEventListener("message", onMessage);
       frame?.removeEventListener("load", onLoad);
-      const live = iframe();
-      if (live) live.src = "about:blank";
     };
   }, [resolvedTheme, volumeIndex, variant]);
 
