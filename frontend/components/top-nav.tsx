@@ -9,6 +9,7 @@ import { Badge } from "./ui/card";
 
 const links = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/command-center", label: "Command Center" },
   { href: "/projects", label: "Projects" },
   { href: "/agents", label: "Agents" },
   { href: "/memory", label: "Memory" },
@@ -21,13 +22,15 @@ const links = [
 export function TopNav({
   demo,
   extra,
+  landing,
 }: {
   demo?: boolean;
   extra?: ReactNode;
+  landing?: boolean;
 }) {
   const path = usePathname();
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[hsl(var(--background)/0.42)] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[hsl(var(--background)/0.72)] backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-4 px-3">
         <Link href="/" className="shrink-0 leading-tight">
           <span className="block font-serif text-[15px] tracking-tight">Aegis Forge</span>
@@ -37,7 +40,10 @@ export function TopNav({
         </Link>
         <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto" aria-label="Primary">
           {links.map((l) => {
-            const active = path === l.href || path.startsWith(l.href + "/");
+            const active =
+              path === l.href ||
+              path.startsWith(l.href + "/") ||
+              (l.href === "/command-center" && path.startsWith("/runs/"));
             return (
               <Link
                 key={l.href}
@@ -55,8 +61,12 @@ export function TopNav({
         <div className="flex items-center gap-2">
           {extra}
           {demo ? <Badge tone="demo">Demo</Badge> : <Badge tone="ok">Live LLM</Badge>}
+          {landing && (
+            <Link href="/login" className="text-[12px] uppercase tracking-[0.12em] text-muted-foreground hover:text-foreground">
+              Login
+            </Link>
+          )}
           <ThemeToggle />
-          <span className="hidden text-[13px] text-muted-foreground sm:inline">Siddhi</span>
         </div>
       </div>
     </header>

@@ -23,11 +23,14 @@ export default function EvaluationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Evaluation center</h1>
-        <p className="text-sm text-muted-foreground">Scores appear only when an evaluator produced a numeric score. Otherwise: Not measured.</p>
+        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Quality gate</p>
+        <h1 className="mt-1 font-serif text-3xl tracking-tight">Evaluations</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Workspace · Syntax · Tests · Requirements · Review · Preview health. Scores appear only when an evaluator produced a numeric score.
+        </p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {rows.length === 0 && <Card>No evaluations yet.</Card>}
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No evaluation available yet.</p>}
       <div className="grid gap-4">
         {rows.map(({ run, evals }) => {
           const latest = evals.at(-1);

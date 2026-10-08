@@ -23,9 +23,15 @@ export default function RunsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Runs</h1>
+      <div>
+        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Workflow</p>
+        <h1 className="mt-1 font-serif text-3xl tracking-tight">Runs</h1>
+        <p className="mt-2 max-w-3xl text-xs leading-5 text-muted-foreground">
+          RECEIVED · MEMORY_RETRIEVED · PLANNING · AWAITING_PLAN_APPROVAL · PLAN_APPROVED · CODING · CODE_GENERATED · TESTING · TESTED · REVIEWING · REVIEWED · EVALUATING · EVALUATION_FAILED · FEEDBACK_GENERATED · REEXECUTING · EVALUATION_PASSED · STARTING_PREVIEW · PREVIEW_RUNNING · COMPLETED · FAILED · CANCELLED
+        </p>
+      </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {runs && runs.length === 0 && <Card>No runs yet.</Card>}
+      {runs && runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet.</p>}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">

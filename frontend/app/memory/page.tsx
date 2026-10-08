@@ -46,8 +46,11 @@ function MemoryInner() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Memory center</h1>
-        <p className="text-sm text-muted-foreground">SQLite stores chronology. ChromaDB stores meaning. Hosting is local unless cloud mode is explicitly enabled.</p>
+        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Dual-layer store</p>
+        <h1 className="mt-1 font-serif text-3xl tracking-tight">Memory</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Episodic memory is SQLite. Semantic memory is ChromaDB. Hosting is local unless cloud mode is explicitly enabled.
+        </p>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <Card>
@@ -103,6 +106,7 @@ function MemoryInner() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Episodic memory · SQLite</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{events.length} events</p>
           <div className="mt-3 max-h-[480px] space-y-2 overflow-auto">
             {events.length === 0 && <p className="text-sm text-muted-foreground">No episodic events yet.</p>}
             {events.map((e) => (
@@ -118,8 +122,9 @@ function MemoryInner() {
         </Card>
         <Card>
           <h2 className="font-semibold">Semantic memory · ChromaDB</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{semantic.length} chunks · search hits {hits.length}</p>
           <div className="mt-3 max-h-[480px] space-y-2 overflow-auto">
-            {semantic.length === 0 && <p className="text-sm text-muted-foreground">No semantic chunks yet.</p>}
+            {semantic.length === 0 && <p className="text-sm text-muted-foreground">No semantic matches yet.</p>}
             {semantic.map((s) => (
               <div key={String(s.id)} className="rounded-lg border border-border p-3 text-xs">
                 <p>{String(s.content)}</p>

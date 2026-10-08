@@ -5959,6 +5959,9 @@
       if (data.type === "aegis-select" && typeof updateSelection === "function" && Number.isFinite(data.index)) {
         updateSelection(data.index, Boolean(data.announce));
       }
+      if (data.type === "aegis-close" && typeof closeDetail === "function") {
+        closeDetail();
+      }
       if (data.type === "aegis-theme") {
         const mode = data.mode === "light" ? "light" : "dark";
         document.documentElement.setAttribute("data-aegis-theme", mode);

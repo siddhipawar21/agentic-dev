@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 
 const COMMANDS = [
   { id: "new", label: "New Project", href: "/projects/new" },
+  { id: "cc", label: "Command Center", href: "/command-center" },
   { id: "dash", label: "Dashboard", href: "/dashboard" },
   { id: "runs", label: "Start / open runs", href: "/runs" },
   { id: "preview", label: "Open Preview", href: "/runs" },

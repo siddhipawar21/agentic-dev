@@ -5,8 +5,12 @@ import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/card";
 import { ThemeSelector } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { clearDemoAuth } from "@/lib/demo-auth";
+import { useRouter } from "next/navigation";
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
   const [integ, setInteg] = useState<Record<string, unknown> | null>(null);
 
@@ -23,9 +27,24 @@ export default function SettingsPage() {
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
+          <h2 className="font-semibold">Demo authentication</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Session is local only. It is not Google OAuth.</p>
+          <Button
+            className="mt-3"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              clearDemoAuth();
+              router.replace("/login");
+            }}
+          >
+            Sign out
+          </Button>
+        </Card>
+        <Card>
           <h2 className="font-semibold">Theme</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Light, dark, and system apply to chrome, overlays, editors, and the Complete Shelf scene. The 3D library stays visible in both modes.
+            Light, dark, and system apply to application chrome. Dark is the primary professional environment. The 3D shelf appears only on the landing page.
           </p>
           <div className="mt-3">
             <ThemeSelector />

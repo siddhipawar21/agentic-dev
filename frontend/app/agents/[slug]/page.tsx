@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { ArchitectureDiagram } from "@/components/wallpaper-scene";
 
 const COPY: Record<string, { title: string; purpose: string; extra: string }> = {
   planner: {
@@ -48,24 +47,21 @@ export default function AgentDetailPage() {
   }, [slug]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">{meta.title}</h1>
-        <p className="text-muted-foreground">{meta.purpose}</p>
-        <p className="text-sm">{meta.extra}</p>
-        <Card>
-          <h2 className="text-sm font-semibold">Recent executions</h2>
-          {recent.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No executions stored yet.</p>}
-          <div className="mt-3 space-y-3">
-            {recent.map((r, i) => (
-              <pre key={i} className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-[11px]">
-                iter {r.iteration}: {JSON.stringify(r.output, null, 2)}
-              </pre>
-            ))}
-          </div>
-        </Card>
-      </div>
-      <ArchitectureDiagram active={slug} />
+    <div className="space-y-6">
+      <h1 className="font-serif text-3xl tracking-tight">{meta.title}</h1>
+      <p className="text-muted-foreground">{meta.purpose}</p>
+      <p className="text-sm">{meta.extra}</p>
+      <Card>
+        <h2 className="text-sm font-semibold">Recent executions</h2>
+        {recent.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No executions stored yet.</p>}
+        <div className="mt-3 space-y-3">
+          {recent.map((r, i) => (
+            <pre key={i} className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-[11px]">
+              iter {r.iteration}: {JSON.stringify(r.output, null, 2)}
+            </pre>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }

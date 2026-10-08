@@ -8,10 +8,12 @@ export function CompleteShelfScene({
   volumeIndex = 0,
   variant = "wallpaper",
   onVolumeSelect,
+  closeNonce = 0,
 }: {
   volumeIndex?: number;
   variant?: "wallpaper" | "stage";
   onVolumeSelect?: (index: number) => void;
+  closeNonce?: number;
 }) {
   const { resolvedTheme } = useTheme();
   const frameRef = useRef<HTMLDivElement>(null);
@@ -58,6 +60,8 @@ export function CompleteShelfScene({
     return () => {
       window.removeEventListener("message", onMessage);
       frame?.removeEventListener("load", onLoad);
+      const live = iframe();
+      if (live) live.src = "about:blank";
     };
   }, [resolvedTheme, volumeIndex, variant]);
 
@@ -69,6 +73,12 @@ export function CompleteShelfScene({
       "*",
     );
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    if (!closeNonce) return;
+    const frame = frameRef.current?.querySelector("iframe");
+    frame?.contentWindow?.postMessage({ type: "aegis-close" }, "*");
+  }, [closeNonce]);
 
   useEffect(() => {
     if (variant !== "wallpaper") return;

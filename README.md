@@ -24,9 +24,12 @@ Memory (shared interface, not per-agent ad hoc queries):
 
 After a **PASS**, the platform starts the generated FastAPI app on a loopback port and reverse-proxies it into the right-hand Live Preview. ZIP download remains available as a secondary action.
 
-## Command center UI
+## Two visual environments
 
-The visual identity is the authored ThreeUI Complete Shelf (iframe of `complete-shelf-v2.html`, Three.js r165). Editorial overlays sit on top of that scene. Desktop command center: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system — the 3D shelf stays visible in all three.
+- **Landing (`/`)** — authored ThreeUI Complete Shelf (`complete-shelf-v2.html`, Three.js r165). This 3D scene is mounted only on the home route and is unmounted when you leave.
+- **Application** — Dashboard, Projects, Agents, Memory, Evaluations, Runs, Docs, Settings, Command Center, and Login share a minimal dark `AppBackground`. The bookshelf is not a global wallpaper.
+
+Start development on the landing page enters Command Center (`/command-center` → current run or `/projects/new`). Desktop command center: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system. Authentication is demo-only (`/login`).
 
 Canonical Complete Shelf SHA-256: `606f200fed8602c243f40a11c8c364f0e625c57f80e7c97dc76419da207f198e` (stored as `frontend/public/landing-pages/complete-shelf-v2.canonical.html`). The served HTML remaps volume copy to Planner / Coder / Tester / Reviewer / Evaluation / Memory / Preview and adds a `postMessage` bridge for real workflow selection.
 
@@ -128,7 +131,7 @@ Restart the backend. Health should report the provider as configured.
 1. Copy `.env.example` → `.env`
 2. Start backend on port **18765**
 3. Start frontend on port **43123**
-4. Open the landing page → Dashboard → Start new development run
+4. Open the landing page (3D shelf) → Start development → Command Center
 
 ## Docker setup
 
