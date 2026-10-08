@@ -42,6 +42,10 @@ export default function LandingPage() {
   }, []);
 
   function onVolumeSelect(index: number) {
+    if (index < 0) {
+      closeBook();
+      return;
+    }
     if (Date.now() < skipUntil.current) return;
     setSelected(index);
   }

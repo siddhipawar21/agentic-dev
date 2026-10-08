@@ -49,6 +49,9 @@ export function CompleteShelfScene({
         lastIndex.current = data.index;
         selectRef.current?.(data.index);
       }
+      if (data.type === "aegis-escape") {
+        selectRef.current?.(-1);
+      }
     }
 
     window.addEventListener("message", onMessage);
