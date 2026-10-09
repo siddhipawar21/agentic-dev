@@ -20,7 +20,7 @@ function FrameInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const command = path.startsWith("/runs/");
   const home = path === "/";
-  const login = path === "/login";
+  const login = path === "/login" || path === "/signup";
   const app = !home && !login;
 
   useEffect(() => {

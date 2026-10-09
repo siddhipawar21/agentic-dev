@@ -15,6 +15,18 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class UserAccount(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    password_hash: Mapped[str] = mapped_column(String(256), default="")
+    password_salt: Mapped[str] = mapped_column(String(64), default="")
+    provider: Mapped[str] = mapped_column(String(40), default="password")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Project(Base):
     __tablename__ = "projects"
 
@@ -178,6 +190,9 @@ def init_db() -> None:
         for name, sql in alters.items():
             if name not in cols:
                 conn.exec_driver_sql(sql)
+    from app.auth.passwords import seed_demo_user
+
+    seed_demo_user()
 
 
 def get_db() -> Session:

@@ -7,8 +7,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.auth.google import GoogleAuthError, authorization_url, exchange_code, google_configured
+from app.auth.passwords import DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD, authenticate, create_user
 from app.auth.session import CurrentUser, clear_session_cookie, read_session, write_session_cookie
 from app.config import get_settings
+from app.models.schemas import PasswordAuthRequest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -23,13 +25,18 @@ def auth_config() -> dict:
         missing.append("GOOGLE_CLIENT_SECRET")
     if not settings.session_secret.strip():
         missing.append("SESSION_SECRET")
+    demo = None
+    if settings.app_env != "production":
+        demo = {"email": DEMO_EMAIL, "password": DEMO_PASSWORD, "name": DEMO_NAME, "label": "Demo credentials"}
     return {
         "google_configured": google_configured(),
+        "password_auth": True,
         "auth_required": settings.auth_required and settings.app_env != "test",
         "frontend_url": settings.frontend_url,
         "redirect_uri": settings.google_redirect_uri,
         "missing": missing,
         "session_ttl_hours": settings.session_ttl_hours,
+        "demo_credentials": demo,
     }
 
 
@@ -39,6 +46,35 @@ def me(request: Request) -> dict:
     if not user:
         raise HTTPException(401, "Authentication required")
     return {"id": user.id, "email": user.email, "name": user.name, "picture": user.picture, "provider": user.provider}
+
+
+def _session_user(account) -> CurrentUser:
+    return CurrentUser(id=account.id, email=account.email, name=account.name or account.email, provider=account.provider or "password")
+
+
+@router.post("/signup")
+def signup(body: PasswordAuthRequest):
+    try:
+        account = create_user(body.email, body.password, body.name)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    response = JSONResponse(
+        {"id": account.id, "email": account.email, "name": account.name, "provider": account.provider}
+    )
+    write_session_cookie(response, _session_user(account))
+    return response
+
+
+@router.post("/login")
+def password_login(body: PasswordAuthRequest):
+    account = authenticate(body.email, body.password)
+    if not account:
+        raise HTTPException(401, "Email or password is incorrect")
+    response = JSONResponse(
+        {"id": account.id, "email": account.email, "name": account.name, "provider": account.provider}
+    )
+    write_session_cookie(response, _session_user(account))
+    return response
 
 
 @router.get("/google/start")

@@ -135,6 +135,20 @@ class MemoryItemOut(BaseModel):
     store: str
 
 
+class PasswordAuthRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=320)
+    password: str = Field(..., min_length=8, max_length=200)
+    name: str = Field(default="", max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def email_ok(cls, v: str) -> str:
+        v = v.strip().lower()
+        if "@" not in v or "." not in v.split("@")[-1]:
+            raise ValueError("Enter a valid email address")
+        return v
+
+
 class AssistantRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
     project_id: str | None = None

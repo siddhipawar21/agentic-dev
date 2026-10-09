@@ -28,7 +28,9 @@ def _secret() -> bytes:
     settings = get_settings()
     secret = (settings.session_secret or "").strip()
     if not secret:
-        raise RuntimeError("SESSION_SECRET is not configured")
+        if settings.app_env == "production":
+            raise RuntimeError("SESSION_SECRET is not configured")
+        secret = "aegis-dev-session-secret"
     return secret.encode("utf-8")
 
 

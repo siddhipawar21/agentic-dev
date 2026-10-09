@@ -18,7 +18,12 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: "no-store",
   });
-  if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+  if (
+    res.status === 401 &&
+    typeof window !== "undefined" &&
+    window.location.pathname !== "/login" &&
+    window.location.pathname !== "/signup"
+  ) {
     window.location.href = "/login";
   }
   if (!res.ok) {

@@ -40,7 +40,7 @@ export function ActiveRunProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (path === "/login") {
+    if (path === "/login" || path === "/signup") {
       setLoading(false);
       return;
     }

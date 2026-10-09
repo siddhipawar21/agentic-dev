@@ -10,15 +10,17 @@ export type AuthUser = {
 
 export type AuthConfig = {
   google_configured: boolean;
+  password_auth?: boolean;
   auth_required: boolean;
   frontend_url: string;
   redirect_uri: string;
   missing: string[];
   session_ttl_hours: number;
+  demo_credentials?: { email: string; password: string; name?: string; label?: string } | null;
 };
 
 export function isPublicPath(path: string) {
-  return path === "/login";
+  return path === "/login" || path === "/signup";
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
@@ -49,4 +51,32 @@ export function googleStartUrl() {
 
 export async function logoutSession() {
   await fetch(`${API_URL}/api/auth/logout`, { method: "POST", credentials: "include" });
+}
+
+export async function passwordLogin(email: string, password: string): Promise<AuthUser> {
+  const res = await fetch(`${API_URL}/api/auth/login`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "Login failed");
+  }
+  return res.json();
+}
+
+export async function passwordSignup(email: string, password: string, name: string): Promise<AuthUser> {
+  const res = await fetch(`${API_URL}/api/auth/signup`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, name }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "Signup failed");
+  }
+  return res.json();
 }

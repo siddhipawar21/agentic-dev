@@ -118,7 +118,14 @@ Required server environment variables:
 - `GOOGLE_REDIRECT_URI` (default `http://127.0.0.1:18765/api/auth/google/callback`)
 - `FRONTEND_URL` (default `http://127.0.0.1:43123`)
 
-If those are missing, `/login` shows a configuration error. Secrets never ship in the frontend bundle. Pytest sets `APP_ENV=test` so API tests do not require a Google account.
+If those are missing, Google login stays disabled. Email/password signup and login still work.
+
+Local demo account (not Google, labeled on `/login`):
+
+- Email: `demo@aegisforge.dev`
+- Password: `AegisForge!2026`
+
+Secrets never ship in the frontend bundle. Pytest sets `APP_ENV=test` so API tests do not require a Google account.
 
 ## Demo mode
 
