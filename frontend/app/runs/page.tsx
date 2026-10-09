@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { WorkflowRun } from "@/types";
-import { Badge, Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/card";
 
 function duration(run: WorkflowRun): string {
   if (!run.started_at || !run.completed_at) return "—";

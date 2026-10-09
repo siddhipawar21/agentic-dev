@@ -25,7 +25,7 @@ function MemoryInner() {
     api.memoryStatus().then(setStatus).catch(() => setStatus(null));
     api.projects.list().then((list) => {
       setProjects(list);
-      if (!projectId && list[0]) setProjectId(list[0].id);
+      setProjectId((current) => current || list[0]?.id || "");
     });
   }, []);
 

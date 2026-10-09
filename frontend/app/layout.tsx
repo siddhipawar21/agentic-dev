@@ -25,7 +25,10 @@ export const metadata: Metadata = {
   description:
     "Aegis Forge is an AI software engineering command center: plan, approve, code, test, review, evaluate, and preview generated applications.",
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
     apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
   },
   openGraph: {

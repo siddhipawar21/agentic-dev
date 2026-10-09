@@ -151,6 +151,22 @@ export default function NewProjectPage() {
         <Button type="button" variant="outline" onClick={() => void tryDemo()} disabled={busy}>
           Start Student Management REST API
         </Button>
+        <label className="block text-sm font-medium">
+          Demo scenario
+          <select
+            className="mt-1 h-10 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm"
+            value={scenario}
+            onChange={(e) => setScenario(e.target.value as ScenarioId)}
+            aria-label="Demo scenario"
+          >
+            {SCENARIOS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted-foreground">{selected.flow}</span>
+        </label>
         <label className="block text-sm font-medium">Project name
           <input required name="name" defaultValue={selected.name} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3" />
         </label>

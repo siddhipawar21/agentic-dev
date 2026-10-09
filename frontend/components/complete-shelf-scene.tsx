@@ -24,9 +24,10 @@ export function CompleteShelfScene({
   useEffect(() => {
     const root = frameRef.current;
     if (!root) return;
+    const host = root;
 
     function iframe(): HTMLIFrameElement | null {
-      return root.querySelector("iframe");
+      return host.querySelector("iframe");
     }
 
     function post(payload: Record<string, unknown>) {

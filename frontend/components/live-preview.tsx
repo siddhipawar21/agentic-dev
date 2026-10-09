@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { API_URL } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ export function LivePreviewPanel({
   const endpoints = plannedApis && plannedApis.length > 0 ? plannedApis : DEFAULT_ENDPOINTS;
   const isApi = ["fastapi", "flask", "python"].includes(rt?.app_type || "");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!allowed && !starting) return;
     try {
       setRt((await api.runtime.status(projectId)) as Runtime);
@@ -77,7 +77,7 @@ export function LivePreviewPanel({
         setError(msg);
       }
     }
-  }
+  }, [allowed, starting, projectId, phase, status]);
 
   useEffect(() => {
     if (!allowed && !starting) {
@@ -87,7 +87,7 @@ export function LivePreviewPanel({
     void refresh();
     const t = setInterval(() => void refresh(), 4000);
     return () => clearInterval(t);
-  }, [projectId, allowed, starting]);
+  }, [projectId, allowed, starting, refresh]);
 
   useEffect(() => {
     if (isApi) setTab("api");
