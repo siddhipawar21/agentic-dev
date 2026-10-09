@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Aegis Forge">
+  <rect width="32" height="32" rx="6" fill="#0b0c0e"/>
+  <path d="M8 24 L16 6 L24 24" fill="none" stroke="#c87046" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.4 17.2 H20.6" stroke="#e08a5c" stroke-width="2" stroke-linecap="round"/>
+</svg>

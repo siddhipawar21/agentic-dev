@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
+import { workspaceMeta } from "@/lib/metadata";
 
 const DOCS: Record<string, { title: string; body: string }> = {
   architecture: {
@@ -66,6 +68,12 @@ Docker Compose builds both images and mounts volumes for sqlite, chroma, and gen
 Production should set APP_ENV=production, DEMO_MODE=false, and restrict CORS_ORIGINS.`,
   },
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const doc = DOCS[slug];
+  return workspaceMeta(doc?.title || "Docs");
+}
 
 export default async function DocPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

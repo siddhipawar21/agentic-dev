@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { API_URL } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/card";
 import {
   previewIsBlocked,
@@ -132,17 +133,50 @@ export function LivePreviewPanel({
                 setBusy(true);
                 try {
                   setRt((await api.runtime.start(projectId)) as Runtime);
+                  toast.success("Preview start requested");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Preview failed to start");
                 } finally {
                   setBusy(false);
                 }
               }}
             >
-              Start
+              {busy ? "Working…" : "Start"}
             </Button>
-            <Button size="sm" variant="outline" onClick={async () => setRt((await api.runtime.restart(projectId)) as Runtime)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setRt((await api.runtime.restart(projectId)) as Runtime);
+                  toast.success("Preview restart requested");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Preview restart failed");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
               Restart
             </Button>
-            <Button size="sm" variant="outline" onClick={async () => setRt((await api.runtime.stop(projectId)) as Runtime)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setRt((await api.runtime.stop(projectId)) as Runtime);
+                  toast.success("Preview stopped");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Could not stop preview");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
               Stop
             </Button>
             {iframeSrc && (
@@ -212,6 +246,7 @@ export function LivePreviewPanel({
                 <textarea className="h-24 w-full rounded-md border border-border bg-background p-2 font-mono" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Request body" />
                 <Button
                   size="sm"
+                  disabled={busy}
                   onClick={async () => {
                     const started = performance.now();
                     let json_body: unknown;
@@ -220,9 +255,16 @@ export function LivePreviewPanel({
                     } catch {
                       json_body = body;
                     }
-                    const res = await api.runtime.probe(projectId, { method, path: path.replace("{id}", "s1"), json_body });
-                    setElapsed(Math.round(performance.now() - started));
-                    setProbe(res);
+                    setBusy(true);
+                    try {
+                      const res = await api.runtime.probe(projectId, { method, path: path.replace("{id}", "s1"), json_body });
+                      setElapsed(Math.round(performance.now() - started));
+                      setProbe(res);
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "API request failed");
+                    } finally {
+                      setBusy(false);
+                    }
                   }}
                 >
                   Send

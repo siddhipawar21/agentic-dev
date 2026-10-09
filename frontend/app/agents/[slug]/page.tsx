@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 const COPY: Record<string, { title: string; purpose: string; extra: string }> = {
   planner: {
@@ -30,7 +32,7 @@ const COPY: Record<string, { title: string; purpose: string; extra: string }> = 
 
 export default function AgentDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const meta = COPY[slug] || COPY.planner;
+  const meta = COPY[slug];
   const [recent, setRecent] = useState<{ agent: string; output: Record<string, unknown>; iteration: number }[]>([]);
 
   useEffect(() => {
@@ -45,6 +47,18 @@ export default function AgentDetailPage() {
       setRecent(items.slice(0, 8));
     });
   }, [slug]);
+
+  if (!meta) {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-serif text-3xl tracking-tight">Agent not found</h1>
+        <p className="text-sm text-muted-foreground">That agent is not part of the Planner → Coder → Tester → Reviewer pipeline.</p>
+        <Button asChild variant="outline">
+          <Link href="/agents">Back to Agents</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -55,16 +55,16 @@ function FrameInner({ children }: { children: React.ReactNode }) {
       {!home && <AppBackground />}
       {!login && (
         <div className="relative z-20">
-          <TopNav demo={demo} landing={home} userEmail={user?.email} />
+          <TopNav demo={demo} landing={home} userEmail={user?.email} authenticated={Boolean(user)} />
         </div>
       )}
       <main
         className={cn(
-          "relative z-10",
+          "relative z-10 min-w-0 w-full",
           home || login
             ? "w-full px-0 py-0"
             : command
-              ? "h-[calc(100vh-3.5rem)] px-0 py-0"
+              ? "h-[calc(100vh-3.5rem)] overflow-x-clip px-0 py-0"
               : "mx-auto max-w-[1100px] px-4 py-8",
         )}
       >

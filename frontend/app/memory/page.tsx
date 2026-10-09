@@ -36,8 +36,13 @@ function MemoryInner() {
 
   async function search(e: FormEvent) {
     e.preventDefault();
-    const res = await api.memory.search({ query, project_id: projectId || undefined, agent: agent || undefined, memory_type: memoryType || undefined });
-    setHits(res);
+    try {
+      const res = await api.memory.search({ query, project_id: projectId || undefined, agent: agent || undefined, memory_type: memoryType || undefined });
+      setHits(res);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Memory search failed");
+    }
   }
 
   const events = useMemo(() => (view?.episodic_events as Array<Record<string, unknown>>) || [], [view]);
@@ -70,7 +75,7 @@ function MemoryInner() {
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <form className="flex flex-wrap gap-2" onSubmit={search}>
-        <select className="h-10 rounded-lg border border-border bg-background px-2 text-sm" value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
+        <select className="h-10 min-w-0 max-w-full rounded-lg border border-border bg-background px-2 text-sm" value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
           <option value="">All / select project</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -78,9 +83,9 @@ function MemoryInner() {
             </option>
           ))}
         </select>
-        <input className="h-10 min-w-[220px] flex-1 rounded-lg border border-border bg-background px-3 text-sm" placeholder="Search project memory..." value={query} onChange={(e) => setQuery(e.target.value)} />
-        <input className="h-10 w-32 rounded-lg border border-border bg-background px-3 text-sm" placeholder="Agent" value={agent} onChange={(e) => setAgent(e.target.value)} />
-        <input className="h-10 w-36 rounded-lg border border-border bg-background px-3 text-sm" placeholder="Memory type" value={memoryType} onChange={(e) => setMemoryType(e.target.value)} />
+        <input className="h-10 min-w-0 w-full flex-1 rounded-lg border border-border bg-background px-3 text-sm sm:min-w-[180px]" placeholder="Search project memory..." value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm sm:w-32" placeholder="Agent" value={agent} onChange={(e) => setAgent(e.target.value)} />
+        <input className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm sm:w-36" placeholder="Memory type" value={memoryType} onChange={(e) => setMemoryType(e.target.value)} />
         <Button type="submit" variant="accent">
           Search
         </Button>

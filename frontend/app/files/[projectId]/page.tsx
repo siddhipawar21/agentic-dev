@@ -6,6 +6,7 @@ import { Highlight, themes } from "prism-react-renderer";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { toast } from "sonner";
 
 export default function FilesPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -46,7 +47,7 @@ export default function FilesPage() {
   }, [active]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
       <Card className="h-fit">
         <h1 className="text-sm font-semibold">generated_projects/{projectId.slice(0, 8)}</h1>
         <ul className="mt-3 space-y-1 font-mono text-xs">
@@ -66,8 +67,13 @@ export default function FilesPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              void navigator.clipboard.writeText(content);
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(content);
+                toast.success("Copied to clipboard");
+              } catch {
+                toast.error("Could not copy to clipboard");
+              }
             }}
           >
             Copy

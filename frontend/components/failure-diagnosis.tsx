@@ -72,20 +72,28 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
-          onClick={() => api.workflow.retry(runId).then(() => window.location.reload())}
+          onClick={() =>
+            api.workflow
+              .retry(runId)
+              .then(() => window.location.reload())
+              .catch((e) => setError(e instanceof Error ? e.message : "Retry failed"))
+          }
+          disabled={busy}
         >
           Retry failed stage
         </Button>
-        <Button asChild size="sm" variant="outline">
-          <Link href={`/files/${run?.project_id || ""}`}>Edit files</Link>
-        </Button>
+        {run?.project_id ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/files/${run.project_id}`}>Edit files</Link>
+          </Button>
+        ) : null}
         <Button size="sm" variant="outline" onClick={() => setQuestion("Why did this happen?")}>
           Why did this happen?
         </Button>
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex min-w-0 gap-2">
         <input
-          className="h-9 flex-1 rounded-md border border-white/15 bg-black/40 px-3 text-xs text-white"
+          className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-black/40 px-3 text-xs text-white"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           aria-label="Ask the failure assistant"

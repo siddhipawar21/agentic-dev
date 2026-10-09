@@ -8,15 +8,17 @@ import { ThemeSelector } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { logoutSession } from "@/lib/auth";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 export default function SettingsPage() {
   const router = useRouter();
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
   const [integ, setInteg] = useState<Record<string, unknown> | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    api.health().then((h) => setHealth(h as unknown as Record<string, unknown>));
-    api.integrations().then(setInteg);
+    api.health().then((h) => setHealth(h as unknown as Record<string, unknown>)).catch(() => setHealth(null));
+    api.integrations().then(setInteg).catch(() => setInteg({ message: "Integrations unavailable" }));
   }, []);
 
   return (
@@ -33,12 +35,21 @@ export default function SettingsPage() {
             className="mt-3"
             variant="outline"
             size="sm"
+            disabled={signingOut}
             onClick={async () => {
-              await logoutSession();
-              router.replace("/login");
+              setSigningOut(true);
+              try {
+                await logoutSession();
+                toast.success("Signed out successfully");
+                router.replace("/login");
+              } catch {
+                toast.error("Could not sign out. Check your connection and retry.");
+              } finally {
+                setSigningOut(false);
+              }
             }}
           >
-            Sign out
+            {signingOut ? "Signing out…" : "Sign out"}
           </Button>
         </Card>
         <Card>

@@ -38,10 +38,18 @@
 html,
 body {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  overflow-wrap: break-word;
 }
 
 body {
   @apply bg-background text-foreground antialiased;
+}
+
+#__next,
+body > div {
+  min-width: 0;
 }
 
 .app-background {
@@ -185,6 +193,13 @@ html:not(.dark) .shader-frame iframe {
 @media (max-width: 720px) {
   .landing-shelf {
     height: calc(100dvh - 3.5rem);
-    min-height: 420px;
+    min-height: 360px;
+  }
+
+  .landing-book-panel,
+  .landing-actions-bar {
+    max-height: 42%;
+    overflow-y: auto;
+    bottom: 0.75rem;
   }
 }

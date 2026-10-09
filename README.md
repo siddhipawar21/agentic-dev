@@ -29,7 +29,7 @@ After a **PASS**, the platform starts the generated FastAPI app on a loopback po
 - **Landing (`/`)** — authored ThreeUI Complete Shelf (`complete-shelf-v2.html`, Three.js r165). This 3D scene is mounted only on the home route and is unmounted when you leave.
 - **Application** — Dashboard, Projects, Agents, Memory, Evaluations, Runs, Docs, Settings, Command Center, and Login share a minimal dark `AppBackground`. The bookshelf is not a global wallpaper.
 
-Start development on the landing page enters Command Center (`/command-center` → current run or `/projects/new`). Desktop command center: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system. Authentication is demo-only (`/login`).
+Start development on the landing page enters Command Center (`/command-center` → current run or `/projects/new`). Desktop command center: agents | files/workflow/terminal | live preview. Ctrl/Cmd+K opens the command palette. Themes: dark, light, system. Sign in at `/login` with email/password (local demo account when seeded) or Google OAuth when configured. Workspace routes require a session.
 
 Canonical Complete Shelf SHA-256: `606f200fed8602c243f40a11c8c364f0e625c57f80e7c97dc76419da207f198e` (stored as `frontend/public/landing-pages/complete-shelf-v2.canonical.html`). The served HTML remaps volume copy to Planner / Coder / Tester / Reviewer / Evaluation / Memory / Preview and adds a `postMessage` bridge for real workflow selection.
 

@@ -14,6 +14,8 @@ const COMMANDS = [
   { id: "eval", label: "Open Evaluation", href: "/evaluations" },
   { id: "agents", label: "Open Agents", href: "/agents" },
   { id: "settings", label: "Open Settings", href: "/settings" },
+  { id: "docs", label: "Open Docs", href: "/docs" },
+  { id: "projects", label: "Open Projects", href: "/projects" },
 ];
 
 export function CommandPalette() {
@@ -51,6 +53,7 @@ export function CommandPalette() {
           aria-label="Command palette"
         />
         <ul className="max-h-72 overflow-auto p-2 text-sm">
+          {filtered.length === 0 && <li className="px-3 py-2 text-muted-foreground">No matching commands.</li>}
           {filtered.map((c) => (
             <li key={c.id}>
               <button

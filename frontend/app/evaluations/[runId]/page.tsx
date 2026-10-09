@@ -19,8 +19,9 @@ export default function EvaluationDetailPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Evaluation {runId.slice(0, 8)}</h1>
+      <h1 className="break-all text-2xl font-semibold">Evaluation {runId.slice(0, 8)}</h1>
       {error && <p className="text-destructive">{error}</p>}
+      {!error && evals.length === 0 && <p className="text-sm text-muted-foreground">No evaluation stored yet for this run.</p>}
       <div className="flex gap-2">
         <Badge tone={!latest ? "neutral" : latest.status === "PASS" ? "ok" : "bad"}>{latest?.status || "PENDING"}</Badge>
         {latest?.demo_simulated && <Badge tone="demo">SIMULATED</Badge>}

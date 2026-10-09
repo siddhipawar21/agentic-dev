@@ -43,7 +43,9 @@ export function PlanApprovalOverlay({
       toast.success("Plan approved — Coder is starting");
       onApproved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not approve plan");
+      const msg = e instanceof Error ? e.message : "Plan approval failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -59,7 +61,9 @@ export function PlanApprovalOverlay({
       setChanges("");
       toast.message("Plan revised — still awaiting approval");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not modify plan");
+      const msg = e instanceof Error ? e.message : "Could not modify plan";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -129,10 +133,10 @@ export function PlanApprovalOverlay({
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy || !changes.trim()} onClick={() => void requestChanges()}>
-          Request Changes
+          {busy ? "Working…" : "Request Changes"}
         </Button>
         <Button disabled={busy} onClick={() => void approve()}>
-          Approve Plan
+          {busy ? "Working…" : "Approve Plan"}
         </Button>
       </div>
     </div>

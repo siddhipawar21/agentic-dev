@@ -12,6 +12,8 @@ import {
   passwordSignup,
   type AuthConfig,
 } from "@/lib/auth";
+import { toast } from "sonner";
+import { SiteCopyright } from "@/components/site-copyright";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -51,9 +53,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       } else {
         await passwordLogin(email, password);
       }
+      toast.success(mode === "signup" ? "Account created" : "Signed in");
       router.replace("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      const msg = err instanceof Error ? err.message : "Authentication failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -61,7 +66,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="mx-auto flex min-h-[80vh] max-w-md flex-col items-center justify-center px-4 py-10">
-      <p className="font-serif text-3xl tracking-tight text-zinc-50">Aegis Forge</p>
+      <Link href={mode === "signup" ? "/signup" : "/login"} className="font-serif text-3xl tracking-tight text-zinc-50" aria-label="Aegis Forge home">
+        Aegis Forge
+      </Link>
       <p className="mt-2 text-center text-[11px] uppercase tracking-[0.18em] text-zinc-300">
         AI software engineering command center
       </p>
@@ -101,7 +108,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
         </label>
         <Button className="w-full" type="submit" disabled={busy}>
-          {mode === "signup" ? "Create account" : "Log in"}
+          {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in"}
         </Button>
       </form>
       {googleReady ? (
@@ -123,6 +130,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
       )}
       {error && <p className="mt-4 text-center text-sm text-red-300">{error}</p>}
+      <SiteCopyright className="mt-8 text-center text-[11px] text-zinc-500" />
       <p className="mt-6 text-center text-xs text-zinc-400">
         {mode === "signup" ? (
           <>

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppFrame } from "@/components/app-frame";
@@ -13,9 +13,34 @@ const mono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+const site = process.env.NEXT_PUBLIC_SITE_URL || "http://127.0.0.1:43123";
+
 export const metadata: Metadata = {
-  title: "Aegis Forge — AI Software Engineering Command Center",
-  description: "Plan, approve, build, test, review, evaluate, and run software with specialized AI agents.",
+  metadataBase: new URL(site),
+  applicationName: "Aegis Forge",
+  title: {
+    default: "Aegis Forge | Home",
+    template: "%s | Aegis Forge",
+  },
+  description:
+    "Aegis Forge is an AI software engineering command center: plan, approve, code, test, review, evaluate, and preview generated applications.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
+  openGraph: {
+    title: "Aegis Forge | Home",
+    description:
+      "Aegis Forge is an AI software engineering command center: plan, approve, code, test, review, evaluate, and preview generated applications.",
+    siteName: "Aegis Forge",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0c0e",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

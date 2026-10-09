@@ -100,12 +100,12 @@ export function AssistantDock() {
         type="button"
         aria-label="Open AI assistant"
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-sm"
+        className="fixed bottom-4 right-4 z-50 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-sm sm:bottom-6 sm:right-6"
       >
         <Sparkles className="h-5 w-5" />
       </button>
       {open && (
-        <aside className="fixed bottom-20 right-6 z-50 flex h-[480px] w-[min(100%-2rem,380px)] flex-col rounded-xl border border-border bg-card shadow-sm">
+        <aside className="fixed bottom-20 left-4 right-4 z-50 flex h-[min(480px,calc(100dvh-7rem))] max-h-[calc(100dvh-7rem)] w-auto flex-col rounded-xl border border-border bg-card shadow-sm sm:left-auto sm:right-6 sm:w-[min(100%-2rem,380px)]">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
               <p className="text-sm font-semibold">AI Assistant</p>
@@ -140,7 +140,7 @@ export function AssistantDock() {
               <Mic className="h-4 w-4" />
             </Button>
             <input
-              className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
               placeholder="Ask about this platform…"
               value={input}
               onChange={(e) => setInput(e.target.value)}

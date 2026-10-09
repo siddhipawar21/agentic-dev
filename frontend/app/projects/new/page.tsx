@@ -10,7 +10,7 @@ import { toast } from "sonner";
 type ScenarioId = "successful_run" | "test_failure" | "reviewer_failure" | "evaluation_failure" | "memory_retrieval";
 
 const SCENARIOS: { id: ScenarioId; title: string; flow: string; request: string; name: string; maxIterations: number }[] = [
-  { id: "successful_run", title: "Successful Run", flow: "Planner → approval → Coder → Tester → Reviewer → Evaluation PASS → live preview", name: "Demo: Student Management API", request: "Build a REST API for managing student records with CRUD operations, validation, and tests.", maxIterations: 3 },
+  { id: "successful_run", title: "Successful Run", flow: "Planner → approval → Coder → Tester → Reviewer → Evaluation PASS → live preview", name: "Student Management API", request: "Build a REST API for managing student records with CRUD operations, validation, and tests.", maxIterations: 3 },
   { id: "test_failure", title: "Test Failure", flow: "Tester FAIL → feedback → Coder re-execution → PASS", name: "Demo: Test failure then recovery", request: "Build student records with tests. First coding pass should fail pytest, then recover.", maxIterations: 3 },
   { id: "reviewer_failure", title: "Reviewer Failure", flow: "Reviewer FAIL → re-review → PASS", name: "Demo: Reviewer failure then recovery", request: "Build student records, demonstrate a reviewer rejection, then a successful re-review.", maxIterations: 3 },
   { id: "evaluation_failure", title: "Evaluation Failure", flow: "Evaluation FAIL → Coder restores README → PASS", name: "Demo: Evaluation failure then recovery", request: "Build student records that fail evaluation on missing README, then recover.", maxIterations: 3 },
@@ -71,9 +71,11 @@ export default function NewProjectPage() {
         max_iterations: Number(fd.get("max_iterations") || selected.maxIterations),
       });
       await waitForPlan(run.id);
-      toast.message("PLAN READY FOR REVIEW");
+      toast.success("Project created successfully. Plan is ready for review.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create plan");
+      const msg = err instanceof Error ? err.message : "Project creation failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -84,10 +86,12 @@ export default function NewProjectPage() {
     setBusy(true);
     try {
       await api.workflow.approvePlan(runId);
-      toast.message("Plan approved — Coder is starting");
+      toast.success("Plan approved. Execution started.");
       router.push(`/runs/${runId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not approve plan");
+      const msg = err instanceof Error ? err.message : "Plan approval failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -102,7 +106,9 @@ export default function NewProjectPage() {
       setChanges("");
       toast.message("Plan revised — still awaiting approval");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not modify plan");
+      const msg = err instanceof Error ? err.message : "Could not modify plan";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -120,7 +126,9 @@ export default function NewProjectPage() {
       await waitForPlan(run.id);
       toast.message("Student Management API plan is ready for approval");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Demo template failed");
+      const msg = err instanceof Error ? err.message : "Demo template failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -134,7 +142,7 @@ export default function NewProjectPage() {
   const frontend = (plan?.frontend as Record<string, unknown>) || {};
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
       <form className="space-y-4" onSubmit={createAndPlan}>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">New development request</h1>

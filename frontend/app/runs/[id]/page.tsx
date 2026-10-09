@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useWorkflowStream } from "@/hooks/useWorkflowStream";
 import { Badge } from "@/components/ui/card";
@@ -136,9 +138,9 @@ export default function RunDetailPage() {
           </li>
         </ul>
         <div className="space-y-2 border-t border-border/60 p-3 text-xs">
-          <a className="block text-muted-foreground hover:text-foreground" href="/memory">Memory</a>
-          <a className="block text-muted-foreground hover:text-foreground" href={`/evaluations/${id}`}>Evaluation</a>
-          {run && <a className="block text-muted-foreground hover:text-foreground" href={`/projects/${run.project_id}`}>Project history</a>}
+          <Link className="block text-muted-foreground hover:text-foreground" href="/memory">Memory</Link>
+          <Link className="block text-muted-foreground hover:text-foreground" href={`/evaluations/${id}`}>Evaluation</Link>
+          {run && <Link className="block text-muted-foreground hover:text-foreground" href={`/projects/${run.project_id}`}>Project history</Link>}
         </div>
       </aside>
 
@@ -153,7 +155,22 @@ export default function RunDetailPage() {
           {run?.demo_mode || run?.demo_scenario ? <Badge tone="demo">INTERNAL TEST SCENARIO</Badge> : null}
           <Badge>{connected ? "stream live" : "stream idle"}</Badge>
           {run && <Badge tone="neutral">Iteration {run.iteration_count}/{run.max_iterations}</Badge>}
-          <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>Cancel</Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              try {
+                await api.workflow.cancel(id);
+                toast.success("Run cancelled");
+              } catch (e) {
+                const msg = e instanceof Error ? e.message : "Cancel failed";
+                setError(msg);
+                toast.error(msg);
+              }
+            }}
+          >
+            Cancel
+          </Button>
           {run?.status === "completed" && evals.at(-1)?.status === "PASS" && (
             <Button asChild size="sm" variant="outline">
               <a href={api.workflow.artifactUrl(id)}>Download ZIP</a>

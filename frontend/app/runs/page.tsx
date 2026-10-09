@@ -32,7 +32,7 @@ export default function RunsPage() {
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {runs && runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet.</p>}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="max-w-full overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
             <tr>
