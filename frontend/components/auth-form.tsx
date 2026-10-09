@@ -82,7 +82,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="mx-auto flex min-h-[80vh] max-w-md flex-col items-center justify-center px-4 py-10">
-      <Link href="/" className="font-serif text-3xl tracking-tight text-foreground" aria-label="Aegis Forge home">
+      <Link
+        href="/"
+        className="font-serif text-3xl tracking-tight text-foreground underline-offset-4 hover:underline"
+        aria-label="Aegis Forge home"
+      >
         Aegis Forge
       </Link>
       <p className="mt-2 text-center text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
