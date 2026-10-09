@@ -118,13 +118,25 @@ class OpenAILLMProvider(LLMProvider):
         return str(msg.content), usage
 
 
+class UnconfiguredLLMProvider(LLMProvider):
+    @property
+    def name(self) -> str:
+        return "unconfigured"
+
+    def complete(self, system: str, user: str) -> tuple[str, dict[str, Any]]:
+        raise RuntimeError(
+            "OPENAI_API_KEY is not configured. Live planning and coding require a server-side API key. "
+            "Set OPENAI_API_KEY and keep DEMO_MODE=false. Internal tests may enable DEMO_MODE explicitly."
+        )
+
+
 def get_llm() -> LLMProvider:
     settings = get_settings()
-    if settings.effective_demo_mode:
-        return DemoLLMProvider()
-    if settings.openai_api_key.strip():
+    if settings.openai_api_key.strip() and not settings.demo_mode:
         return OpenAILLMProvider()
-    return DemoLLMProvider()
+    if settings.demo_mode:
+        return DemoLLMProvider()
+    return UnconfiguredLLMProvider()
 
 
 def parse_json_payload(text: str) -> dict[str, Any]:

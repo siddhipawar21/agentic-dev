@@ -84,6 +84,9 @@ export type Health = {
   memory_storage_mode?: string;
   sqlite_connected?: boolean;
   chroma_connected?: boolean;
+  google_oauth_configured?: boolean;
+  auth_required?: boolean;
+  isolation_mode?: string;
 };
 
 export type RuntimeStatus = {

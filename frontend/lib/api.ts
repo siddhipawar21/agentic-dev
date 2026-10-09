@@ -11,12 +11,16 @@ import type {
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers || {}),
     },
     cache: "no-store",
   });
+  if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -76,6 +80,9 @@ export const api = {
     previewRestart: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/restart`, { method: "POST" }),
     previewStop: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/stop`, { method: "POST" }),
     cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),
+    diagnose: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/diagnose`),
+    retry: (id: string, stage?: string) =>
+      req<WorkflowRun>(`/api/workflow/${id}/retry`, { method: "POST", body: JSON.stringify({ stage: stage || null }) }),
     streamUrl: (id: string) => `${API_URL}/api/workflow/${id}/stream`,
     artifactUrl: (id: string) => `${API_URL}/api/workflow/${id}/artifact`,
   },

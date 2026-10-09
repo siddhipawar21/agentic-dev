@@ -106,9 +106,25 @@ No manual migration is required. `init_db()` creates:
 
 On first boot a persistent client is created at `CHROMA_PATH` with collection `project_semantic_memory`.
 
+## Authentication
+
+Workspace routes require a Google OAuth session. The API sets an httpOnly cookie after `/api/auth/google/callback`.
+
+Required server environment variables:
+
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `SESSION_SECRET`
+- `GOOGLE_REDIRECT_URI` (default `http://127.0.0.1:18765/api/auth/google/callback`)
+- `FRONTEND_URL` (default `http://127.0.0.1:43123`)
+
+If those are missing, `/login` shows a configuration error. Secrets never ship in the frontend bundle. Pytest sets `APP_ENV=test` so API tests do not require a Google account.
+
 ## Demo mode
 
-`DEMO_MODE=true` (default):
+`DEMO_MODE=false` is the normal configuration. `DEMO_MODE=true` is for internal tests only:
+
+`DEMO_MODE=true` (internal tests):
 
 - Planner/Coder/Reviewer LLM calls are **DEMO / SIMULATED**
 - Coder still writes real files

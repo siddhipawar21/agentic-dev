@@ -69,7 +69,6 @@ export default function NewProjectPage() {
         project_id: project.id,
         user_request,
         max_iterations: Number(fd.get("max_iterations") || selected.maxIterations),
-        demo_scenario: scenario,
       });
       await waitForPlan(run.id);
       toast.message("PLAN READY FOR REVIEW");
@@ -117,7 +116,6 @@ export default function NewProjectPage() {
       const run = await api.workflow.run({
         project_id: project.id,
         user_request: "Build a REST API for managing student records with CRUD operations, validation, and tests.",
-        demo_scenario: "successful_run",
       });
       await waitForPlan(run.id);
       toast.message("Student Management API plan is ready for approval");
@@ -140,23 +138,11 @@ export default function NewProjectPage() {
       <form className="space-y-4" onSubmit={createAndPlan}>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold">New development request</h1>
-          <Badge tone="demo">PLAN → APPROVE → EXECUTE → VERIFY</Badge>
+          <Badge>PLAN → APPROVE → EXECUTE → VERIFY</Badge>
         </div>
         <Button type="button" variant="outline" onClick={() => void tryDemo()} disabled={busy}>
-          Try Demo Project — Student Management API
+          Start Student Management REST API
         </Button>
-        <fieldset>
-          <legend className="text-sm font-medium">Demo scenario</legend>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {SCENARIOS.map((s) => (
-              <label key={s.id} className={`cursor-pointer rounded-xl border bg-card/80 p-4 text-sm ${scenario === s.id ? "border-foreground/40 bg-muted" : "border-border"}`}>
-                <input type="radio" className="sr-only" checked={scenario === s.id} onChange={() => setScenario(s.id)} />
-                <span className="font-semibold">{s.title}</span>
-                <span className="mt-2 block text-xs leading-5 text-muted-foreground">{s.flow}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <label className="block text-sm font-medium">Project name
           <input required name="name" defaultValue={selected.name} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3" />
         </label>

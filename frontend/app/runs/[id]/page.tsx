@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FileExplorer, CodeViewer } from "@/components/file-explorer";
 import { LivePreviewPanel } from "@/components/live-preview";
 import { PlanApprovalOverlay } from "@/components/plan-approval";
+import { FailureDiagnosis } from "@/components/failure-diagnosis";
 import type { Evaluation, WorkflowRun } from "@/types";
 import {
   agentPipelineStates,
@@ -149,7 +150,7 @@ export default function RunDetailPage() {
               {i < 8 && <span>→</span>}
             </span>
           ))}
-          {run?.demo_mode || run?.demo_scenario ? <Badge tone="demo">DEMO / SIMULATED</Badge> : <Badge tone="ok">REAL RUN</Badge>}
+          {run?.demo_mode || run?.demo_scenario ? <Badge tone="demo">INTERNAL TEST SCENARIO</Badge> : null}
           <Badge>{connected ? "stream live" : "stream idle"}</Badge>
           {run && <Badge tone="neutral">Iteration {run.iteration_count}/{run.max_iterations}</Badge>}
           <Button variant="outline" size="sm" onClick={() => api.workflow.cancel(id)}>Cancel</Button>
@@ -159,7 +160,8 @@ export default function RunDetailPage() {
             </Button>
           )}
         </div>
-        {error && <p className="px-3 text-sm text-muted-foreground">{error}</p>}
+        {error && <p className="px-3 text-sm text-destructive">{error}</p>}
+        {run && (run.status === "failed" || run.phase?.includes("FAIL")) && <FailureDiagnosis runId={id} />}
         {memEvent && (
           <div className="border-b border-border/60 bg-muted/30 px-3 py-2 text-xs">
             <p className="font-semibold">Memory retrieved</p>

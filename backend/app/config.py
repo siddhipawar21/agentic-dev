@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "production", "test"] = "development"
-    demo_mode: bool = True
+    demo_mode: bool = False
+    auth_required: bool = True
     log_level: str = "INFO"
 
     openai_api_key: str = ""
@@ -39,6 +40,16 @@ class Settings(BaseSettings):
     docker_host: str = ""
     docker_sandbox_image: str = "python:3.12-slim"
     prefer_docker: bool = False
+    max_concurrent_runs: int = Field(default=3, ge=1, le=20)
+    max_generated_files: int = Field(default=80, ge=8, le=400)
+    max_file_bytes: int = Field(default=524288, ge=4096)
+    max_log_bytes: int = Field(default=200000, ge=4096)
+    session_secret: str = ""
+    session_ttl_hours: int = Field(default=168, ge=1, le=720)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://127.0.0.1:18765/api/auth/google/callback"
+    frontend_url: str = "http://127.0.0.1:43123"
 
     memory_storage_mode: Literal["local", "cloud"] = "local"
     preview_start_timeout: int = Field(default=30, ge=5, le=120)
@@ -47,7 +58,17 @@ class Settings(BaseSettings):
     audio_api_key: str = ""
     video_api_key: str = ""
 
-    @field_validator("openai_api_key", "github_token", "image_api_key", "audio_api_key", "video_api_key", mode="before")
+    @field_validator(
+        "openai_api_key",
+        "github_token",
+        "image_api_key",
+        "audio_api_key",
+        "video_api_key",
+        "session_secret",
+        "google_client_id",
+        "google_client_secret",
+        mode="before",
+    )
     @classmethod
     def empty_as_blank(cls, v: object) -> str:
         return "" if v is None else str(v)
@@ -82,9 +103,7 @@ class Settings(BaseSettings):
 
     @property
     def effective_demo_mode(self) -> bool:
-        if self.demo_mode:
-            return True
-        return not bool(self.openai_api_key.strip())
+        return bool(self.demo_mode)
 
 
 @lru_cache

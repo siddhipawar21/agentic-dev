@@ -16,7 +16,7 @@ class DockerService:
             mode = "RESTRICTED_LOCAL_MODE"
             message = (
                 "Execution: Restricted Local Mode. Docker is unavailable or not selected; "
-                "supported demo projects run in a restricted local subprocess. "
+                "generated processes run in a restricted local subprocess. "
                 "This is not equivalent to Docker isolation."
             )
         return {

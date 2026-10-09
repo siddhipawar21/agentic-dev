@@ -23,10 +23,12 @@ export function TopNav({
   demo,
   extra,
   landing,
+  userEmail,
 }: {
   demo?: boolean;
   extra?: ReactNode;
   landing?: boolean;
+  userEmail?: string;
 }) {
   const path = usePathname();
   return (
@@ -60,12 +62,8 @@ export function TopNav({
         </nav>
         <div className="flex items-center gap-2">
           {extra}
-          {demo ? <Badge tone="demo">Demo</Badge> : <Badge tone="ok">Live LLM</Badge>}
-          {landing && (
-            <Link href="/login" className="text-[12px] uppercase tracking-[0.12em] text-muted-foreground hover:text-foreground">
-              Login
-            </Link>
-          )}
+          {demo ? <Badge tone="demo">Internal demo</Badge> : null}
+          {userEmail ? <span className="hidden max-w-[160px] truncate text-[11px] text-muted-foreground sm:inline">{userEmail}</span> : null}
           <ThemeToggle />
         </div>
       </div>

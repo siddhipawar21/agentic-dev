@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SHELF_VOLUMES } from "@/lib/workflow-visual";
 import { useActiveRun } from "@/components/active-run-provider";
-import { writeDemoAuth } from "@/lib/demo-auth";
 
 const CompleteShelfScene = dynamic(
   () => import("@/components/complete-shelf-scene").then((m) => m.CompleteShelfScene),
@@ -56,7 +55,6 @@ export default function LandingPage() {
   }
 
   function startDevelopment() {
-    writeDemoAuth("email");
     router.push("/command-center");
   }
 
@@ -83,12 +81,12 @@ export default function LandingPage() {
           <aside className="landing-book-panel" aria-live="polite">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-[#c87046]">{volume.title}</p>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-300">{volume.purpose}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e08a5c]">{volume.title}</p>
+                <p className="mt-2 max-w-xl text-sm font-medium leading-6 text-[#f4f1ea]">{volume.purpose}</p>
               </div>
               <button
                 type="button"
-                className="shrink-0 rounded-sm px-2 py-1 text-[11px] uppercase tracking-[0.14em] text-zinc-400 hover:bg-white/10 hover:text-white"
+                className="shrink-0 rounded-sm bg-white/10 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/20"
                 onClick={closeBook}
                 aria-label="Close selected volume"
               >
@@ -97,14 +95,7 @@ export default function LandingPage() {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild size="sm">
-                <Link
-                  href={actionHref}
-                  onClick={() => {
-                    writeDemoAuth("email");
-                  }}
-                >
-                  {actionLabel}
-                </Link>
+                <Link href={actionHref}>{actionLabel}</Link>
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={startDevelopment}>
                 Start development
@@ -113,7 +104,7 @@ export default function LandingPage() {
           </aside>
         ) : (
           <div className="landing-actions-bar">
-            <p className="text-sm text-zinc-400">Select a volume, or enter the platform.</p>
+            <p className="text-sm font-medium text-[#f4f1ea]">Select a volume, or enter the platform.</p>
             <Button type="button" size="sm" onClick={startDevelopment}>
               Start development
             </Button>

@@ -98,7 +98,11 @@ export default function DashboardPage() {
           <p className="mt-2 text-muted-foreground">{run?.phase || "Idle"}</p>
         </div>
       </section>
-      {health && <p className="text-xs text-muted-foreground">{health.demo_mode ? "Demo mode" : "Live LLM"} · {health.llm_message}</p>}
+      {health && (
+        <p className="text-xs text-muted-foreground">
+          {health.llm_configured ? "Live LLM" : health.llm_message} · isolation {health.isolation_mode || "unspecified"}
+        </p>
+      )}
     </div>
   );
 }

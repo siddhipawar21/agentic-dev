@@ -14,7 +14,7 @@ export function useWorkflowStream(runId: string | null) {
     if (!runId) return;
     seen.current.clear();
     setEvents([]);
-    const es = new EventSource(api.workflow.streamUrl(runId));
+    const es = new EventSource(api.workflow.streamUrl(runId), { withCredentials: true });
     es.addEventListener("workflow", (msg) => {
       const data = JSON.parse((msg as MessageEvent).data) as StreamEvent;
       const key = `${data.event}-${data.timestamp}-${data.agent}`;

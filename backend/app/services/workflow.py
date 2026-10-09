@@ -151,6 +151,11 @@ async def start_workflow(
 ) -> WorkflowRun:
     settings = get_settings()
     scenario = normalize_scenario(demo_scenario)
+    active = stats().get("active_runs") or 0
+    if int(active) >= int(settings.max_concurrent_runs):
+        raise PermissionError(
+            f"Concurrent run limit reached ({settings.max_concurrent_runs}). Wait for an active run to finish or cancel it."
+        )
     db = get_db()
     try:
         session = DevSession(
@@ -692,3 +697,56 @@ def agent_execution_stats() -> dict[str, Any]:
         return {"reviews_completed": completed, "issues_found": issues, "last_run": items[0].run_id if items else None}
 
     return {"planner": _planner(), "coder": _coder(), "tester": _tester(), "reviewer": _reviewer()}
+
+
+async def retry_failed_stage(run_id: str, stage: str | None = None) -> WorkflowRun:
+    run = get_run(run_id)
+    if not run:
+        raise ValueError("Run not found")
+    project = get_project(run.project_id)
+    if not project:
+        raise ValueError("Project not found")
+    phase = (run.phase or "").upper()
+    target = (stage or "").strip().lower()
+    if not target:
+        if "TEST" in phase:
+            target = "tester"
+        elif "REVIEW" in phase:
+            target = "reviewer"
+        elif "EVAL" in phase or "FEEDBACK" in phase:
+            target = "coder"
+        elif "CODE" in phase:
+            target = "coder"
+        elif "PREVIEW" in phase:
+            target = "coder"
+        else:
+            target = "planner"
+    if target not in {"planner", "coder", "tester", "reviewer"}:
+        target = "coder"
+    extra = {
+        "skip_to": target,
+        "reexecution_target": target,
+        "plan_approved": True,
+        "plan": run.plan or {},
+        "iteration_count": run.iteration_count,
+        "phase": phases.REEXECUTING,
+    }
+    request_text = ""
+    db = get_db()
+    try:
+        sess = db.get(DevSession, run.session_id)
+        request_text = sess.user_request if sess else (project.requirements or project.name)
+        run_row = db.get(WorkflowRun, run_id)
+        if run_row:
+            run_row.status = "running"
+            run_row.error_message = ""
+            run_row.completed_at = None
+            db.commit()
+    finally:
+        db.close()
+    import asyncio
+
+    asyncio.create_task(
+        _execute_run(run.id, run.session_id, project, request_text, run.demo_scenario or "", run.max_iterations, extra)
+    )
+    return get_run(run_id)  # type: ignore[return-value]

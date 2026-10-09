@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import secrets
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from app.auth.google import GoogleAuthError, authorization_url, exchange_code, google_configured
+from app.auth.session import CurrentUser, clear_session_cookie, read_session, write_session_cookie
+from app.config import get_settings
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+@router.get("/config")
+def auth_config() -> dict:
+    settings = get_settings()
+    missing = []
+    if not settings.google_client_id.strip():
+        missing.append("GOOGLE_CLIENT_ID")
+    if not settings.google_client_secret.strip():
+        missing.append("GOOGLE_CLIENT_SECRET")
+    if not settings.session_secret.strip():
+        missing.append("SESSION_SECRET")
+    return {
+        "google_configured": google_configured(),
+        "auth_required": settings.auth_required and settings.app_env != "test",
+        "frontend_url": settings.frontend_url,
+        "redirect_uri": settings.google_redirect_uri,
+        "missing": missing,
+        "session_ttl_hours": settings.session_ttl_hours,
+    }
+
+
+@router.get("/me")
+def me(request: Request) -> dict:
+    user = read_session(request)
+    if not user:
+        raise HTTPException(401, "Authentication required")
+    return {"id": user.id, "email": user.email, "name": user.name, "picture": user.picture, "provider": user.provider}
+
+
+@router.get("/google/start")
+def google_start():
+    settings = get_settings()
+    if not google_configured():
+        dest = f"{settings.frontend_url.rstrip('/')}/login?error=google_unconfigured"
+        return RedirectResponse(dest, status_code=302)
+    state = secrets.token_urlsafe(24)
+    try:
+        url = authorization_url(state)
+    except GoogleAuthError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    response = RedirectResponse(url, status_code=302)
+    response.set_cookie(
+        "aegis_oauth_state",
+        state,
+        httponly=True,
+        samesite="lax",
+        secure=settings.app_env == "production",
+        max_age=600,
+        path="/",
+    )
+    return response
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+    settings = get_settings()
+    login = f"{settings.frontend_url.rstrip('/')}/login"
+    if error:
+        return RedirectResponse(f"{login}?error={error}", status_code=302)
+    expected = request.cookies.get("aegis_oauth_state")
+    if not code or not state or not expected or state != expected:
+        return RedirectResponse(f"{login}?error=invalid_state", status_code=302)
+    try:
+        profile = exchange_code(code)
+    except GoogleAuthError as exc:
+        return RedirectResponse(f"{login}?{urlencode({'error': str(exc)})}", status_code=302)
+    user = CurrentUser(id=profile["id"], email=profile["email"], name=profile["name"], picture=profile["picture"], provider="google")
+    response = RedirectResponse(f"{settings.frontend_url.rstrip('/')}/dashboard", status_code=302)
+    write_session_cookie(response, user)
+    response.delete_cookie("aegis_oauth_state", path="/")
+    return response
+
+
+@router.post("/logout")
+def logout():
+    response = JSONResponse({"ok": True})
+    clear_session_cookie(response)
+    return response

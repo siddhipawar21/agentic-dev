@@ -1,0 +1,52 @@
+import { API_URL } from "./utils";
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  picture?: string;
+  provider: string;
+};
+
+export type AuthConfig = {
+  google_configured: boolean;
+  auth_required: boolean;
+  frontend_url: string;
+  redirect_uri: string;
+  missing: string[];
+  session_ttl_hours: number;
+};
+
+export function isPublicPath(path: string) {
+  return path === "/login";
+}
+
+export async function fetchAuthConfig(): Promise<AuthConfig> {
+  const res = await fetch(`${API_URL}/api/auth/config`, { cache: "no-store", credentials: "include" });
+  if (!res.ok) {
+    return {
+      google_configured: false,
+      auth_required: true,
+      frontend_url: "",
+      redirect_uri: "",
+      missing: ["AUTH_SERVICE"],
+      session_ttl_hours: 168,
+    };
+  }
+  return res.json();
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const res = await fetch(`${API_URL}/api/auth/me`, { cache: "no-store", credentials: "include" });
+  if (res.status === 401) return null;
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export function googleStartUrl() {
+  return `${API_URL}/api/auth/google/start`;
+}
+
+export async function logoutSession() {
+  await fetch(`${API_URL}/api/auth/logout`, { method: "POST", credentials: "include" });
+}

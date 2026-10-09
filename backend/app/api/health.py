@@ -13,14 +13,15 @@ router = APIRouter()
 @router.get("/health", response_model=HealthOut)
 def health() -> HealthOut:
     settings = get_settings()
-    if settings.effective_demo_mode:
-        msg = "LLM provider not configured" if not settings.openai_api_key.strip() else "DEMO MODE enabled"
-        if settings.demo_mode:
-            msg = "DEMO MODE"
-    else:
+    if settings.demo_mode:
+        msg = "DEMO MODE (internal test configuration)"
+    elif settings.llm_configured:
         msg = "OpenAI configured"
+    else:
+        msg = "LLM provider not configured"
     sqlite_ok = settings.sqlite_path.parent.exists()
     chroma_ok = settings.chroma_dir.exists()
+    from app.auth.google import google_configured
     try:
         from app.memory.semantic import semantic_memory
 
@@ -36,6 +37,9 @@ def health() -> HealthOut:
         memory_storage_mode=settings.memory_storage_mode,
         sqlite_connected=sqlite_ok,
         chroma_connected=chroma_ok,
+        google_oauth_configured=google_configured(),
+        auth_required=settings.auth_required and settings.app_env != "test",
+        isolation_mode=str(docker_service.status().get("mode") or "RESTRICTED_LOCAL_MODE"),
     )
 
 

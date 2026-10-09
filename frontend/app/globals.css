@@ -105,10 +105,24 @@ body {
   z-index: 4;
   width: min(720px, calc(100% - 2rem));
   transform: translateX(-50%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 9, 11, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 7, 9, 0.94);
   padding: 1rem 1.25rem;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  color: #f4f1ea;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.landing-book-panel p,
+.landing-actions-bar p {
+  color: #f4f1ea;
+  font-weight: 500;
+}
+
+.landing-book-panel button {
+  color: #fff;
+  font-weight: 600;
 }
 
 .landing-actions-bar {

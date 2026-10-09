@@ -16,7 +16,21 @@ from app.services.workspace import workspace_service
 
 router = APIRouter(tags=["runtime"])
 
-_HOP = {"content-encoding", "transfer-encoding", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "upgrade", "host"}
+_HOP = {
+    "content-encoding",
+    "transfer-encoding",
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "upgrade",
+    "host",
+    "cookie",
+    "authorization",
+    "set-cookie",
+}
 
 
 def _require_project(project_id: str) -> None:

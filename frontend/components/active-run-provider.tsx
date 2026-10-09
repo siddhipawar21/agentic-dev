@@ -40,6 +40,10 @@ export function ActiveRunProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (path === "/login") {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     async function load() {
       try {
@@ -94,7 +98,7 @@ export function ActiveRunProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       clearInterval(t);
     };
-  }, [runFromPath]);
+  }, [runFromPath, path]);
 
   const volumeIndex = volumeIndexForPhase(run?.phase, run?.status);
   const value = useMemo(

@@ -11,11 +11,11 @@ import { ActiveRunProvider } from "./active-run-provider";
 import { AppBackground } from "./app-background";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { isPublicPath, readDemoAuth } from "@/lib/demo-auth";
+import { fetchCurrentUser, isPublicPath, type AuthUser } from "@/lib/auth";
 
 function FrameInner({ children }: { children: React.ReactNode }) {
-  const [demo, setDemo] = useState(true);
-  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const path = usePathname();
   const router = useRouter();
   const command = path.startsWith("/runs/");
@@ -24,25 +24,20 @@ function FrameInner({ children }: { children: React.ReactNode }) {
   const app = !home && !login;
 
   useEffect(() => {
-    api.health().then((h) => setDemo(h.demo_mode)).catch(() => setDemo(true));
+    api.health().then((h) => setDemo(h.demo_mode)).catch(() => setDemo(false));
   }, []);
 
   useEffect(() => {
-    const sync = () => setAuthed(Boolean(readDemoAuth()));
-    sync();
-    window.addEventListener("aegis-demo-auth", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("aegis-demo-auth", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+    fetchCurrentUser()
+      .then(setUser)
+      .catch(() => setUser(null));
+  }, [path]);
 
   useEffect(() => {
-    if (authed === null) return;
-    if (!isPublicPath(path) && !authed) router.replace("/login");
-    if (login && authed) router.replace("/dashboard");
-  }, [path, router, authed, login]);
+    if (user === undefined) return;
+    if (!isPublicPath(path) && !user) router.replace("/login");
+    if (login && user) router.replace("/dashboard");
+  }, [path, router, user, login]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -60,7 +55,7 @@ function FrameInner({ children }: { children: React.ReactNode }) {
       {!home && <AppBackground />}
       {!login && (
         <div className="relative z-20">
-          <TopNav demo={demo} landing={home} />
+          <TopNav demo={demo} landing={home} userEmail={user?.email} />
         </div>
       )}
       <main
@@ -75,8 +70,8 @@ function FrameInner({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-      {app && <AssistantDock />}
-      {app && <CommandPalette />}
+      {app && user && <AssistantDock />}
+      {app && user && <CommandPalette />}
       <Toaster richColors position="top-right" />
     </div>
   );

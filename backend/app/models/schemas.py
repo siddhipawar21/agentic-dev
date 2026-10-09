@@ -168,3 +168,6 @@ class HealthOut(BaseModel):
     memory_storage_mode: str = "local"
     sqlite_connected: bool = True
     chroma_connected: bool = True
+    google_oauth_configured: bool = False
+    auth_required: bool = True
+    isolation_mode: str = "RESTRICTED_LOCAL_MODE"

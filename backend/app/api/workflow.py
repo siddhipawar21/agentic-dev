@@ -17,6 +17,7 @@ from app.services.workflow import (
     modify_plan,
     reject_plan,
     request_cancel,
+    retry_failed_stage,
     run_events,
     run_outputs,
     start_workflow,
@@ -90,7 +91,10 @@ async def post_run(body: WorkflowRunRequest) -> WorkflowRunOut:
     project = get_project(body.project_id)
     if not project:
         raise HTTPException(404, "Project not found")
-    run = await start_workflow(project, body.user_request, body.max_iterations, body.demo_scenario)
+    try:
+        run = await start_workflow(project, body.user_request, body.max_iterations, body.demo_scenario)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
     return _run_out(run)
 
 
@@ -302,6 +306,26 @@ def preview_stop(run_id: str) -> dict:
         raise HTTPException(404, "Run not found")
     runtime_service.stop(run.project_id)
     return _preview_payload(get_run(run_id))
+
+
+@router.get("/api/workflow/{run_id}/diagnose")
+def diagnose(run_id: str) -> dict:
+    from app.services.diagnosis import diagnose_run
+
+    payload = diagnose_run(run_id)
+    if not payload.get("available"):
+        raise HTTPException(404, payload.get("detail") or "Run not found")
+    return payload
+
+
+@router.post("/api/workflow/{run_id}/retry")
+async def retry(run_id: str, body: dict | None = None) -> WorkflowRunOut:
+    stage = (body or {}).get("stage") if isinstance(body, dict) else None
+    try:
+        run = await retry_failed_stage(run_id, stage)
+    except ValueError:
+        raise HTTPException(404, "Run not found") from None
+    return _run_out(run)
 
 
 @router.post("/api/workflow/{run_id}/cancel")
