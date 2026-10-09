@@ -19,8 +19,41 @@ export type AuthConfig = {
   demo_credentials?: { email: string; password: string; name?: string; label?: string } | null;
 };
 
+const PUBLIC_EXACT = new Set(["/", "/login", "/signup", "/terms", "/privacy"]);
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/projects",
+  "/agents",
+  "/memory",
+  "/evaluations",
+  "/runs",
+  "/docs",
+  "/settings",
+  "/command-center",
+  "/files",
+];
+
 export function isPublicPath(path: string) {
-  return path === "/login" || path === "/signup";
+  if (PUBLIC_EXACT.has(path)) return true;
+  return path.startsWith("/terms/") || path.startsWith("/privacy/");
+}
+
+export function isProtectedPath(path: string) {
+  return PROTECTED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+export function safeNextPath(value: string | null | undefined, fallback = "/dashboard") {
+  const path = (value || "").trim();
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("://") || path.includes("\\")) {
+    return fallback;
+  }
+  if (path.startsWith("/login") || path.startsWith("/signup")) return fallback;
+  return path;
+}
+
+export function loginUrl(next?: string | null) {
+  const dest = safeNextPath(next, "/dashboard");
+  return `/login?next=${encodeURIComponent(dest)}`;
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
@@ -45,8 +78,9 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
   return res.json();
 }
 
-export function googleStartUrl() {
-  return `${API_URL}/api/auth/google/start`;
+export function googleStartUrl(next?: string | null) {
+  const dest = safeNextPath(next, "/dashboard");
+  return `${API_URL}/api/auth/google/start?next=${encodeURIComponent(dest)}`;
 }
 
 export async function logoutSession() {

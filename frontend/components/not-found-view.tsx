@@ -19,7 +19,7 @@ export function NotFoundView() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-4 text-center">
-      <Link href={authed ? "/" : "/login"} className="font-serif text-3xl tracking-tight" aria-label="Aegis Forge home">
+      <Link href="/" className="font-serif text-3xl tracking-tight" aria-label="Aegis Forge home">
         Aegis Forge
       </Link>
       <h1 className="mt-4 text-xl font-semibold">Page not found</h1>

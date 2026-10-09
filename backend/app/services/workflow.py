@@ -50,6 +50,7 @@ def create_project(data: dict[str, Any]) -> Project:
             repository=data.get("repository") or "",
             evaluation_criteria=data.get("evaluation_criteria") or "",
             max_iterations=int(data.get("max_iterations") or get_settings().max_iterations),
+            owner_id=str(data.get("owner_id") or ""),
         )
         db.add(project)
         db.commit()
@@ -59,10 +60,13 @@ def create_project(data: dict[str, Any]) -> Project:
         db.close()
 
 
-def list_projects() -> list[Project]:
+def list_projects(owner_id: str | None = None) -> list[Project]:
     db = get_db()
     try:
-        return list(db.scalars(select(Project).order_by(Project.created_at.desc())))
+        stmt = select(Project).order_by(Project.created_at.desc())
+        if owner_id:
+            stmt = stmt.where(Project.owner_id == owner_id)
+        return list(db.scalars(stmt))
     finally:
         db.close()
 
@@ -75,10 +79,13 @@ def get_project(project_id: str) -> Project | None:
         db.close()
 
 
-def list_runs() -> list[WorkflowRun]:
+def list_runs(owner_id: str | None = None) -> list[WorkflowRun]:
     db = get_db()
     try:
-        return list(db.scalars(select(WorkflowRun).order_by(WorkflowRun.created_at.desc())))
+        stmt = select(WorkflowRun).order_by(WorkflowRun.created_at.desc())
+        if owner_id:
+            stmt = stmt.join(Project, WorkflowRun.project_id == Project.id).where(Project.owner_id == owner_id)
+        return list(db.scalars(stmt))
     finally:
         db.close()
 

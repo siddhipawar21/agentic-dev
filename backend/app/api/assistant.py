@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.agents.llm import get_llm
 from app.config import get_settings
@@ -10,6 +10,7 @@ from app.memory.service import memory_service
 from app.models.db import AgentOutput, EvaluationResult, get_db
 from app.models.schemas import AssistantRequest, AssistantResponse
 from app.services.diagnosis import diagnose_run, grounded_assistant_reply
+from app.auth.access import owned_run
 from app.services.workflow import get_run, list_runs, run_events, run_outputs, stats
 from sqlalchemy import select
 
@@ -17,14 +18,14 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 
 @router.post("/chat", response_model=AssistantResponse)
-def chat(body: AssistantRequest) -> AssistantResponse:
+def chat(request: Request, body: AssistantRequest) -> AssistantResponse:
     settings = get_settings()
     sources: list[str] = []
     facts: list[str] = []
     diagnosis = None
 
     if body.run_id:
-        run = get_run(body.run_id)
+        run = owned_run(request, body.run_id)
         if run:
             sources.append(f"run:{run.id}")
             diagnosis = diagnose_run(run.id)

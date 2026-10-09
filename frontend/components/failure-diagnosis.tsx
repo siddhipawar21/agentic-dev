@@ -51,24 +51,24 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
   }
 
   return (
-    <section className="border-b border-red-900/40 bg-red-950/30 p-4 text-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-red-200">{data.agent} failed</p>
-      <p className="mt-1 font-medium text-zinc-50">{data.stage}</p>
-      <p className="mt-2 text-zinc-100">{data.actual_error}</p>
+    <section className="border-b border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-destructive">{data.agent} failed</p>
+      <p className="mt-1 font-medium">{data.stage}</p>
+      <p className="mt-2">{data.actual_error}</p>
       {data.likely_cause && (
-        <p className="mt-2 text-zinc-200">
-          <span className="text-zinc-400">Cause: </span>
+        <p className="mt-2">
+          <span className="text-muted-foreground">Cause: </span>
           {data.likely_cause}
         </p>
       )}
       {!!data.recommended_solutions?.length && (
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-zinc-100">
+        <ol className="mt-3 list-decimal space-y-1 pl-5">
           {data.recommended_solutions.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ol>
       )}
-      {data.logs ? <pre className="mt-3 max-h-40 overflow-auto bg-black/50 p-3 font-mono text-[11px] text-zinc-200">{data.logs}</pre> : null}
+      {data.logs ? <pre className="mt-3 max-h-40 overflow-auto bg-background p-3 font-mono text-[11px] text-foreground">{data.logs}</pre> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -93,7 +93,7 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
       </div>
       <div className="mt-3 flex min-w-0 gap-2">
         <input
-          className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-black/40 px-3 text-xs text-white"
+          className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-xs text-foreground"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           aria-label="Ask the failure assistant"
@@ -102,7 +102,7 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
           Ask
         </Button>
       </div>
-      {reply && <p className="mt-2 whitespace-pre-wrap text-xs text-zinc-100">{reply}</p>}
+      {reply && <p className="mt-2 whitespace-pre-wrap text-xs text-foreground">{reply}</p>}
     </section>
   );
 }

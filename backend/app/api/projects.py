@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 
+from app.auth.access import actor_id, owned_project
 from app.models.db import utcnow
 from app.models.schemas import ProjectCreate, ProjectOut
-from app.services.workflow import create_project, get_project, list_projects
+from app.services.workflow import create_project, list_projects
 from app.services.workspace import workspace_service
 from app.utils.paths import PathTraversalError
 
@@ -25,9 +26,10 @@ def _out(p) -> ProjectOut:
 
 
 @router.post("/demo/student-api", response_model=ProjectOut)
-def demo_student_api() -> ProjectOut:
+def demo_student_api(request: Request) -> ProjectOut:
     project = create_project(
         {
+            "owner_id": actor_id(request) or "",
             "name": "Student Management API",
             "description": "Built-in demonstration: CRUD students with validation, tests, and a live FastAPI preview.",
             "requirements": "Create, list, get, update, and delete students with input validation, pytest, and README.",
@@ -44,35 +46,32 @@ def demo_student_api() -> ProjectOut:
 
 
 @router.post("", response_model=ProjectOut)
-def post_project(body: ProjectCreate) -> ProjectOut:
-    project = create_project(body.model_dump())
+def post_project(request: Request, body: ProjectCreate) -> ProjectOut:
+    payload = body.model_dump()
+    payload["owner_id"] = actor_id(request) or ""
+    project = create_project(payload)
     return _out(project)
 
 
 @router.get("", response_model=list[ProjectOut])
-def get_projects() -> list[ProjectOut]:
-    return [_out(p) for p in list_projects()]
+def get_projects(request: Request) -> list[ProjectOut]:
+    return [_out(p) for p in list_projects(actor_id(request))]
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
-def get_one(project_id: str) -> ProjectOut:
-    project = get_project(project_id)
-    if not project:
-        raise HTTPException(404, "Project not found")
-    return _out(project)
+def get_one(request: Request, project_id: str) -> ProjectOut:
+    return _out(owned_project(request, project_id))
 
 
 @router.get("/{project_id}/files")
-def list_files(project_id: str) -> dict:
-    if not get_project(project_id):
-        raise HTTPException(404, "Project not found")
+def list_files(request: Request, project_id: str) -> dict:
+    owned_project(request, project_id)
     return {"files": workspace_service.list_tree(project_id)}
 
 
 @router.get("/{project_id}/files/content")
-def file_content(project_id: str, path: str) -> dict:
-    if not get_project(project_id):
-        raise HTTPException(404, "Project not found")
+def file_content(request: Request, project_id: str, path: str) -> dict:
+    owned_project(request, project_id)
     try:
         content = workspace_service.read_file(project_id, path)
     except PathTraversalError:
@@ -85,9 +84,8 @@ def file_content(project_id: str, path: str) -> dict:
 
 
 @router.get("/{project_id}/download")
-def download(project_id: str):
-    if not get_project(project_id):
-        raise HTTPException(404, "Project not found")
+def download(request: Request, project_id: str):
+    owned_project(request, project_id)
     if not workspace_service.has_source_files(project_id):
         raise HTTPException(404, "No generated files exist on disk for this project")
     dest = workspace_service.project_dir(project_id).parent / f"{project_id}.zip"

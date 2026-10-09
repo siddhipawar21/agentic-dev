@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SHELF_VOLUMES } from "@/lib/workflow-visual";
 import { useActiveRun } from "@/components/active-run-provider";
+import { useAuth } from "@/components/app-frame";
+import { loginUrl } from "@/lib/auth";
+import Link from "next/link";
 
 const CompleteShelfScene = dynamic(
   () => import("@/components/complete-shelf-scene").then((m) => m.CompleteShelfScene),
@@ -25,6 +27,7 @@ const VOLUME_HREF: Record<string, string> = {
 
 export default function LandingPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { run } = useActiveRun();
   const [selected, setSelected] = useState<number | null>(null);
   const [closeNonce, setCloseNonce] = useState(0);
@@ -54,8 +57,9 @@ export default function LandingPage() {
     setCloseNonce((n) => n + 1);
   }
 
-  function startDevelopment() {
-    router.push("/command-center");
+  function goWorkspace(href: string) {
+    if (user) router.push(href);
+    else router.push(loginUrl(href));
   }
 
   const actionHref =
@@ -81,33 +85,33 @@ export default function LandingPage() {
           <aside className="landing-book-panel" aria-live="polite">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e08a5c]">{volume.title}</p>
-                <p className="mt-2 max-w-xl text-sm font-medium leading-6 text-[#f4f1ea]">{volume.purpose}</p>
+                <p className="landing-kicker">{volume.title}</p>
+                <p className="landing-copy mt-2 max-w-xl text-sm font-medium leading-6">{volume.purpose}</p>
               </div>
-              <button
-                type="button"
-                className="shrink-0 rounded-sm bg-white/10 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:bg-white/20"
-                onClick={closeBook}
-                aria-label="Close selected volume"
-              >
+              <button type="button" className="landing-close" onClick={closeBook} aria-label="Close selected volume">
                 × Close
               </button>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button asChild size="sm">
-                <Link href={actionHref}>{actionLabel}</Link>
+              <Button type="button" size="sm" onClick={() => goWorkspace(actionHref)}>
+                {actionLabel}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={startDevelopment}>
+              <Button type="button" size="sm" variant="outline" onClick={() => goWorkspace("/command-center")}>
                 Start development
               </Button>
             </div>
           </aside>
         ) : (
           <div className="landing-actions-bar">
-            <p className="text-sm font-medium text-[#f4f1ea]">Select a volume, or enter the platform.</p>
-            <Button type="button" size="sm" onClick={startDevelopment}>
-              Start development
-            </Button>
+            <p className="landing-copy text-sm font-medium">Select a volume, or enter the platform.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" size="sm" onClick={() => goWorkspace("/command-center")}>
+                Start development
+              </Button>
+              <Link className="text-xs text-[#f4f1ea] underline underline-offset-2" href="/terms">
+                Terms
+              </Link>
+            </div>
           </div>
         )}
       </section>

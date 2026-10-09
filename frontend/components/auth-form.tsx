@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -10,24 +10,39 @@ import {
   googleStartUrl,
   passwordLogin,
   passwordSignup,
+  safeNextPath,
   type AuthConfig,
 } from "@/lib/auth";
 import { toast } from "sonner";
 import { SiteCopyright } from "@/components/site-copyright";
 
+const ERROR_COPY: Record<string, string> = {
+  google_unconfigured: "Google sign-in is not configured on this server. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and SESSION_SECRET.",
+  invalid_state: "Google sign-in could not be verified. Try again from this page.",
+  access_denied: "Google sign-in was cancelled.",
+  session_expired: "Your session expired. Sign in again to continue.",
+};
+
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const params = useSearchParams();
+  const nextPath = safeNextPath(params.get("next"));
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
 
+  const errorText = useMemo(() => {
+    if (!error) return null;
+    return ERROR_COPY[error] || error;
+  }, [error]);
+
   useEffect(() => {
     fetchCurrentUser().then((user) => {
-      if (user) router.replace("/dashboard");
+      if (user) router.replace(nextPath);
     });
     fetchAuthConfig()
       .then((cfg) => {
@@ -38,10 +53,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         }
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Could not load authentication configuration"));
-  }, [router, mode]);
+  }, [router, mode, nextPath]);
 
   const googleReady = Boolean(config?.google_configured);
   const demo = config?.demo_credentials;
+  const missing = (config?.missing || []).filter((item) => item.startsWith("GOOGLE") || item === "SESSION_SECRET");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -54,7 +70,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         await passwordLogin(email, password);
       }
       toast.success(mode === "signup" ? "Account created" : "Signed in");
-      router.replace("/dashboard");
+      router.replace(nextPath);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Authentication failed";
       setError(msg);
@@ -66,28 +82,58 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="mx-auto flex min-h-[80vh] max-w-md flex-col items-center justify-center px-4 py-10">
-      <Link href={mode === "signup" ? "/signup" : "/login"} className="font-serif text-3xl tracking-tight text-zinc-50" aria-label="Aegis Forge home">
+      <Link href="/" className="font-serif text-3xl tracking-tight text-foreground" aria-label="Aegis Forge home">
         Aegis Forge
       </Link>
-      <p className="mt-2 text-center text-[11px] uppercase tracking-[0.18em] text-zinc-300">
+      <p className="mt-2 text-center text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
         AI software engineering command center
       </p>
-      <form className="mt-8 w-full space-y-3 text-left" onSubmit={onSubmit}>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        {mode === "signup"
+          ? "Create an account with Google or email to open the workspace."
+          : "Sign in with Google or email to continue to the workspace."}
+      </p>
+
+      {googleReady ? (
+        <Button
+          className="mt-8 w-full"
+          disabled={googleBusy}
+          onClick={() => {
+            setGoogleBusy(true);
+            window.location.href = googleStartUrl(nextPath);
+          }}
+        >
+          {googleBusy ? "Redirecting to Google…" : "Continue with Google"}
+        </Button>
+      ) : (
+        <div className="mt-8 w-full rounded-lg border border-border bg-card p-4 text-sm text-card-foreground">
+          <p className="font-medium">Google sign-in is not configured</p>
+          <p className="mt-2 text-muted-foreground">
+            Add these server environment variables, then restart the API:{" "}
+            {(missing.length ? missing : ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SESSION_SECRET"]).join(", ")}.
+            The OAuth client redirect URI must match <code className="text-foreground">{config?.redirect_uri || "GOOGLE_REDIRECT_URI"}</code>.
+          </p>
+        </div>
+      )}
+
+      <p className="mt-6 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">or email</p>
+
+      <form className="mt-3 w-full space-y-3 text-left" onSubmit={onSubmit}>
         {mode === "signup" && (
-          <label className="block text-xs text-zinc-300">
+          <label className="block text-xs text-muted-foreground">
             Name
             <input
-              className="mt-1 h-10 w-full rounded-md border border-white/15 bg-black/40 px-3 text-sm text-white"
+              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
             />
           </label>
         )}
-        <label className="block text-xs text-zinc-300">
+        <label className="block text-xs text-muted-foreground">
           Email
           <input
-            className="mt-1 h-10 w-full rounded-md border border-white/15 bg-black/40 px-3 text-sm text-white"
+            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
             type="email"
             required
             value={email}
@@ -95,10 +141,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             autoComplete="email"
           />
         </label>
-        <label className="block text-xs text-zinc-300">
+        <label className="block text-xs text-muted-foreground">
           Password
           <input
-            className="mt-1 h-10 w-full rounded-md border border-white/15 bg-black/40 px-3 text-sm text-white"
+            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
             type="password"
             required
             minLength={8}
@@ -107,42 +153,51 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
           />
         </label>
-        <Button className="w-full" type="submit" disabled={busy}>
-          {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in"}
+        <Button className="w-full" type="submit" disabled={busy} variant="outline">
+          {busy ? "Working…" : mode === "signup" ? "Create account" : "Log in with email"}
         </Button>
       </form>
-      {googleReady ? (
-        <Button className="mt-3 w-full" variant="outline" asChild>
-          <a href={googleStartUrl()}>Continue with Google</a>
-        </Button>
-      ) : (
-        <p className="mt-4 text-center text-[11px] text-zinc-500">Google OAuth is optional and not configured on this server.</p>
-      )}
       {demo && mode === "login" && (
-        <div className="mt-6 w-full rounded-lg border border-white/15 bg-black/50 p-4 text-left text-sm text-zinc-100">
-          <p className="font-medium">Demo credentials</p>
-          <p className="mt-2 font-mono text-xs leading-6">
+        <div className="mt-6 w-full rounded-lg border border-border bg-card p-4 text-left text-sm text-card-foreground">
+          <p className="font-medium">Labeled local demo account</p>
+          <p className="mt-2 font-mono text-xs leading-6 text-muted-foreground">
             Email: {demo.email}
             <br />
             Password: {demo.password}
           </p>
-          <p className="mt-2 text-[11px] text-zinc-400">This local demo account is labeled as such. It is not Google authentication.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">This is not Google authentication.</p>
         </div>
       )}
-      {error && <p className="mt-4 text-center text-sm text-red-300">{error}</p>}
-      <SiteCopyright className="mt-8 text-center text-[11px] text-zinc-500" />
-      <p className="mt-6 text-center text-xs text-zinc-400">
+      {errorText && <p className="mt-4 text-center text-sm text-destructive">{errorText}</p>}
+      <p className="mt-6 text-center text-xs text-muted-foreground">
+        By continuing you agree to the{" "}
+        <Link className="text-foreground underline underline-offset-2" href="/terms">
+          Terms & Conditions
+        </Link>{" "}
+        and the{" "}
+        <Link className="text-foreground underline underline-offset-2" href="/privacy">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+      <p className="mt-4 text-center text-xs">
+        <Link className="text-foreground underline underline-offset-2" href="/">
+          Return to the bookshelf
+        </Link>
+      </p>
+      <SiteCopyright className="mt-8 text-center text-[11px] text-muted-foreground" />
+      <p className="mt-6 text-center text-xs text-muted-foreground">
         {mode === "signup" ? (
           <>
             Already have an account?{" "}
-            <Link className="underline" href="/login">
+            <Link className="text-foreground underline" href={`/login?next=${encodeURIComponent(nextPath)}`}>
               Log in
             </Link>
           </>
         ) : (
           <>
             Need an account?{" "}
-            <Link className="underline" href="/signup">
+            <Link className="text-foreground underline" href={`/signup?next=${encodeURIComponent(nextPath)}`}>
               Sign up
             </Link>
           </>

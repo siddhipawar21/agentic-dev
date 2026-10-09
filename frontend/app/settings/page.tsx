@@ -41,7 +41,7 @@ export default function SettingsPage() {
               try {
                 await logoutSession();
                 toast.success("Signed out successfully");
-                router.replace("/login");
+                router.replace("/");
               } catch {
                 toast.error("Could not sign out. Check your connection and retry.");
               } finally {

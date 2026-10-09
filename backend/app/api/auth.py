@@ -7,7 +7,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.auth.google import GoogleAuthError, authorization_url, exchange_code, google_configured
-from app.auth.passwords import DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD, authenticate, create_user
+from app.auth.passwords import DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD, authenticate, create_user, upsert_google_user
+from app.auth.redirects import sanitize_next
 from app.auth.session import CurrentUser, clear_session_cookie, read_session, write_session_cookie
 from app.config import get_settings
 from app.models.schemas import PasswordAuthRequest
@@ -77,11 +78,23 @@ def password_login(body: PasswordAuthRequest):
     return response
 
 
-@router.get("/google/start")
-def google_start():
+def _oauth_cookie_kwargs() -> dict:
     settings = get_settings()
+    return {
+        "httponly": True,
+        "samesite": "lax",
+        "secure": settings.app_env == "production",
+        "max_age": 600,
+        "path": "/",
+    }
+
+
+@router.get("/google/start")
+def google_start(next: str | None = None):
+    settings = get_settings()
+    nxt = sanitize_next(next)
     if not google_configured():
-        dest = f"{settings.frontend_url.rstrip('/')}/login?error=google_unconfigured"
+        dest = f"{settings.frontend_url.rstrip('/')}/login?error=google_unconfigured&next={nxt}"
         return RedirectResponse(dest, status_code=302)
     state = secrets.token_urlsafe(24)
     try:
@@ -89,35 +102,39 @@ def google_start():
     except GoogleAuthError as exc:
         raise HTTPException(503, str(exc)) from exc
     response = RedirectResponse(url, status_code=302)
-    response.set_cookie(
-        "aegis_oauth_state",
-        state,
-        httponly=True,
-        samesite="lax",
-        secure=settings.app_env == "production",
-        max_age=600,
-        path="/",
-    )
+    cookies = _oauth_cookie_kwargs()
+    response.set_cookie("aegis_oauth_state", state, **cookies)
+    response.set_cookie("aegis_oauth_next", nxt, **cookies)
     return response
 
 
 @router.get("/google/callback")
 def google_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
     settings = get_settings()
+    nxt = sanitize_next(request.cookies.get("aegis_oauth_next"))
     login = f"{settings.frontend_url.rstrip('/')}/login"
     if error:
-        return RedirectResponse(f"{login}?error={error}", status_code=302)
+        return RedirectResponse(f"{login}?error={error}&next={nxt}", status_code=302)
     expected = request.cookies.get("aegis_oauth_state")
     if not code or not state or not expected or state != expected:
-        return RedirectResponse(f"{login}?error=invalid_state", status_code=302)
+        return RedirectResponse(f"{login}?error=invalid_state&next={nxt}", status_code=302)
     try:
         profile = exchange_code(code)
+        account = upsert_google_user(profile["email"], profile["name"])
     except GoogleAuthError as exc:
-        return RedirectResponse(f"{login}?{urlencode({'error': str(exc)})}", status_code=302)
-    user = CurrentUser(id=profile["id"], email=profile["email"], name=profile["name"], picture=profile["picture"], provider="google")
-    response = RedirectResponse(f"{settings.frontend_url.rstrip('/')}/dashboard", status_code=302)
+        return RedirectResponse(f"{login}?{urlencode({'error': str(exc), 'next': nxt})}", status_code=302)
+    user = CurrentUser(
+        id=account.id,
+        email=account.email,
+        name=account.name,
+        picture=profile.get("picture") or "",
+        provider="google",
+    )
+    dest = f"{settings.frontend_url.rstrip('/')}{nxt}"
+    response = RedirectResponse(dest, status_code=302)
     write_session_cookie(response, user)
     response.delete_cookie("aegis_oauth_state", path="/")
+    response.delete_cookie("aegis_oauth_next", path="/")
     return response
 
 

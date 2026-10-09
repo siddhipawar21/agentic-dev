@@ -18,13 +18,12 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: "no-store",
   });
-  if (
-    res.status === 401 &&
-    typeof window !== "undefined" &&
-    window.location.pathname !== "/login" &&
-    window.location.pathname !== "/signup"
-  ) {
-    window.location.href = "/login";
+  if (res.status === 401 && typeof window !== "undefined") {
+    const path = window.location.pathname;
+    if (path !== "/login" && path !== "/signup" && path !== "/" && path !== "/terms" && path !== "/privacy") {
+      const next = encodeURIComponent(path + window.location.search);
+      window.location.href = `/login?next=${next}&error=session_expired`;
+    }
   }
   if (!res.ok) {
     let detail = res.statusText;

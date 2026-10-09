@@ -38,6 +38,7 @@ class Project(Base):
     repository: Mapped[str] = mapped_column(String(500), default="")
     evaluation_criteria: Mapped[str] = mapped_column(Text, default="")
     max_iterations: Mapped[int] = mapped_column(Integer, default=3)
+    owner_id: Mapped[str] = mapped_column(String(36), default="", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     sessions: Mapped[list["DevSession"]] = relationship(back_populates="project")
@@ -190,6 +191,9 @@ def init_db() -> None:
         for name, sql in alters.items():
             if name not in cols:
                 conn.exec_driver_sql(sql)
+        project_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(projects)")]
+        if "owner_id" not in project_cols:
+            conn.exec_driver_sql("ALTER TABLE projects ADD COLUMN owner_id VARCHAR(36) DEFAULT ''")
     from app.auth.passwords import seed_demo_user
 
     seed_demo_user()

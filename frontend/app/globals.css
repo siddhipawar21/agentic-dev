@@ -7,32 +7,43 @@
   --foreground: 220 16% 10%;
   --card: 36 30% 98%;
   --card-foreground: 220 16% 10%;
-  --muted: 32 14% 90%;
-  --muted-foreground: 220 8% 34%;
+  --muted: 32 14% 88%;
+  --muted-foreground: 220 10% 28%;
   --accent: 18 52% 53%;
   --accent-foreground: 36 30% 98%;
-  --border: 32 12% 82%;
-  --ring: 18 52% 53%;
-  --primary: 18 52% 53%;
+  --border: 32 12% 72%;
+  --input: 32 12% 72%;
+  --ring: 18 52% 42%;
+  --primary: 18 52% 42%;
   --primary-foreground: 36 30% 98%;
-  --destructive: 0 62% 46%;
+  --destructive: 0 72% 40%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 60% 28%;
+  --success-foreground: 0 0% 100%;
+  --link: 220 70% 32%;
   --forge: #c87046;
 }
 
 .dark {
   --background: 222 14% 7%;
-  --foreground: 36 22% 94%;
-  --card: 222 12% 11%;
-  --card-foreground: 36 22% 94%;
-  --muted: 220 10% 16%;
-  --muted-foreground: 32 10% 70%;
+  --foreground: 36 18% 94%;
+  --card: 222 12% 12%;
+  --card-foreground: 36 18% 94%;
+  --muted: 220 10% 18%;
+  --muted-foreground: 32 12% 78%;
   --accent: 18 52% 53%;
   --accent-foreground: 36 30% 98%;
-  --border: 220 10% 20%;
-  --ring: 18 52% 53%;
-  --primary: 18 48% 62%;
+  --border: 220 10% 28%;
+  --input: 220 10% 28%;
+  --ring: 18 55% 62%;
+  --primary: 18 52% 56%;
   --primary-foreground: 222 16% 8%;
-  --destructive: 0 55% 52%;
+  --destructive: 0 70% 62%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 50% 48%;
+  --success-foreground: 152 40% 8%;
+  --link: 32 70% 78%;
+  --forge: #c87046;
 }
 
 html,
@@ -57,11 +68,11 @@ body > div {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-color: #0b0c0e;
+  background-color: hsl(var(--background));
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 28%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(180deg, hsl(var(--foreground) / 0.04), transparent 28%),
+    linear-gradient(to right, hsl(var(--border) / 0.9) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--border) / 0.9) 1px, transparent 1px);
   background-size: auto, 48px 48px, 48px 48px;
 }
 
@@ -122,15 +133,34 @@ body > div {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
-.landing-book-panel p,
-.landing-actions-bar p {
-  color: #f4f1ea;
-  font-weight: 500;
+.landing-kicker {
+  color: #e08a5c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-.landing-book-panel button {
-  color: #fff;
+.landing-copy {
+  color: #f4f1ea;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.landing-close {
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.25rem 0.5rem;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.landing-close:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .landing-actions-bar {

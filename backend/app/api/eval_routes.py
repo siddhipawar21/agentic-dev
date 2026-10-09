@@ -1,16 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Request
 
+from app.auth.access import owned_run
 from app.memory.episodic import episodic_memory
 from app.models.schemas import EvaluationOut
-from app.services.workflow import get_run
 
 router = APIRouter(tags=["evaluation"])
 
 
 @router.get("/api/evaluation/{run_id}", response_model=list[EvaluationOut])
-def get_evaluation(run_id: str) -> list[EvaluationOut]:
-    if not get_run(run_id):
-        raise HTTPException(404, "Run not found")
+def get_evaluation(request: Request, run_id: str) -> list[EvaluationOut]:
+    owned_run(request, run_id)
     rows = episodic_memory.evaluations_for_run(run_id)
     return [
         EvaluationOut(

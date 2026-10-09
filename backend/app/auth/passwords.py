@@ -70,6 +70,35 @@ def authenticate(email: str, password: str) -> UserAccount | None:
     return user
 
 
+def upsert_google_user(email: str, name: str) -> UserAccount:
+    email = normalize_email(email)
+    db = get_db()
+    try:
+        existing = db.scalar(select(UserAccount).where(UserAccount.email == email))
+        if existing:
+            if name:
+                existing.name = name[:200]
+            if not existing.provider:
+                existing.provider = "google"
+            db.commit()
+            db.refresh(existing)
+            return existing
+        user = UserAccount(
+            id=str(uuid.uuid4()),
+            email=email,
+            name=(name or email.split("@")[0]).strip()[:200],
+            password_hash="",
+            password_salt="",
+            provider="google",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+    finally:
+        db.close()
+
+
 def seed_demo_user() -> None:
     settings = get_settings()
     if settings.app_env == "production":

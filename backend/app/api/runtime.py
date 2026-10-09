@@ -8,10 +8,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from app.creation.providers import provider_status, run_creation_tasks
+from app.auth.access import owned_project
 from app.models.schemas import RuntimeProbeRequest
 from app.runtime.detect import detect_app_type
 from app.runtime.service import runtime_service
-from app.services.workflow import get_project
 from app.services.workspace import workspace_service
 
 router = APIRouter(tags=["runtime"])
@@ -33,14 +33,13 @@ _HOP = {
 }
 
 
-def _require_project(project_id: str) -> None:
-    if not get_project(project_id):
-        raise HTTPException(404, "Project not found")
+def _require_project(request: Request, project_id: str) -> None:
+    owned_project(request, project_id)
 
 
 @router.get("/api/runtime/{project_id}")
-def runtime_status(project_id: str) -> dict:
-    _require_project(project_id)
+def runtime_status(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     root = workspace_service.project_dir(project_id)
     detected = detect_app_type(root)
     status = runtime_service.status(project_id)
@@ -49,8 +48,8 @@ def runtime_status(project_id: str) -> dict:
 
 
 @router.post("/api/runtime/{project_id}/start")
-def runtime_start(project_id: str) -> dict:
-    _require_project(project_id)
+def runtime_start(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     try:
         return runtime_service.start(project_id)
     except FileNotFoundError as exc:
@@ -60,27 +59,27 @@ def runtime_start(project_id: str) -> dict:
 
 
 @router.post("/api/runtime/{project_id}/stop")
-def runtime_stop(project_id: str) -> dict:
-    _require_project(project_id)
+def runtime_stop(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     return runtime_service.stop(project_id)
 
 
 @router.post("/api/runtime/{project_id}/restart")
-def runtime_restart(project_id: str) -> dict:
-    _require_project(project_id)
+def runtime_restart(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     runtime_service.stop(project_id)
     return runtime_service.start(project_id)
 
 
 @router.get("/api/runtime/{project_id}/logs")
-def runtime_logs(project_id: str) -> dict:
-    _require_project(project_id)
+def runtime_logs(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     return {"log": runtime_service.logs(project_id), "demo_simulated": False}
 
 
 @router.get("/api/runtime/{project_id}/openapi")
-async def runtime_openapi(project_id: str) -> dict:
-    _require_project(project_id)
+async def runtime_openapi(request: Request, project_id: str) -> dict:
+    _require_project(request, project_id)
     port = runtime_service.registered_port(project_id)
     if not port:
         raise HTTPException(409, "Application is not running")
@@ -92,8 +91,8 @@ async def runtime_openapi(project_id: str) -> dict:
 
 
 @router.post("/api/runtime/{project_id}/probe")
-async def runtime_probe(project_id: str, body: RuntimeProbeRequest) -> dict:
-    _require_project(project_id)
+async def runtime_probe(request: Request, project_id: str, body: RuntimeProbeRequest) -> dict:
+    _require_project(request, project_id)
     port = runtime_service.registered_port(project_id)
     if not port:
         raise HTTPException(409, "Application is not running")
@@ -119,7 +118,7 @@ async def runtime_probe(project_id: str, body: RuntimeProbeRequest) -> dict:
 @router.api_route("/api/runtime/{project_id}/proxy/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
 @router.api_route("/api/runtime/{project_id}/proxy", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
 async def runtime_proxy(project_id: str, request: Request, full_path: str = "") -> Response:
-    _require_project(project_id)
+    _require_project(request, project_id)
     static_root = runtime_service.static_root(project_id)
     if static_root:
         target = Path(static_root) / (full_path or "index.html")

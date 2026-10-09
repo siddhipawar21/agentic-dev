@@ -14,7 +14,7 @@ const buttonVariants = cva(
         accent: "bg-primary text-primary-foreground hover:opacity-90",
         outline: "border border-border bg-card/70 hover:bg-muted",
         ghost: "hover:bg-muted",
-        destructive: "bg-destructive text-white hover:opacity-90",
+        destructive: "bg-destructive text-destructive-foreground hover:opacity-90",
       },
       size: {
         default: "h-10 px-4 py-2",
