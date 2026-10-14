@@ -43,7 +43,7 @@ def sandbox_env(cwd: Path) -> dict[str, str]:
     pytest_site = _host_pytest_path()
     if pytest_site:
         pythonpath.append(pytest_site)
-    return {
+    env = {
         "PATH": path,
         "PYTHONPATH": os.pathsep.join(pythonpath),
         "PYTHONDONTWRITEBYTECODE": "1",
@@ -55,6 +55,12 @@ def sandbox_env(cwd: Path) -> dict[str, str]:
         "LANG": os.environ.get("LANG", "C.UTF-8"),
         "LC_ALL": os.environ.get("LC_ALL", "C.UTF-8"),
     }
+    # Keep only Windows runtime/temp variables needed by Python and native modules.
+    for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP"):
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+    return env
 
 
 def run_pytest(cwd: Path, timeout: int = 45) -> tuple[str, int, bool]:
@@ -65,7 +71,6 @@ def run_pytest(cwd: Path, timeout: int = 45) -> tuple[str, int, bool]:
         return f"ERROR: {exc}", 1, False
     target = "tests" if (work / "tests").exists() else "."
     ini = work / "pytest.ini"
-    config = str(ini) if ini.is_file() else os.devnull
     cmd = [
         sys.executable,
         "-m",
@@ -74,11 +79,15 @@ def run_pytest(cwd: Path, timeout: int = 45) -> tuple[str, int, bool]:
         "-q",
         "--tb=short",
         "--noconftest",
-        "-c",
-        config,
-        "-p",
-        "no:cacheprovider",
     ]
+    # Do not pass os.devnull as a config file: on Windows it is "nul", which
+    # pytest interprets as a filesystem root (\\.\nul) and scans outside
+    # the generated project. Anchor config/discovery to this workspace instead.
+    if ini.is_file():
+        cmd.extend(["-c", str(ini)])
+    else:
+        cmd.extend(["--rootdir", str(work)])
+    cmd.extend(["-p", "no:cacheprovider"])
     try:
         proc = subprocess.run(
             cmd,

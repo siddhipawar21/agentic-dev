@@ -13,3 +13,35 @@ backend/.pytest_cache
 .venv
 venv
 *.zip
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python backups
+*.backup
+*.backup2
+*.bak
+
+# Python environments and cache
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Frontend dependencies and build
+frontend/node_modules/
+frontend/.next/
+
+# Local databases and generated data
+data/sqlite/*.db
+data/chroma/**
+!data/chroma/.gitkeep
+generated_projects/**
+!generated_projects/.gitkeep
+
+# Other
+.DS_Store
+*.zip

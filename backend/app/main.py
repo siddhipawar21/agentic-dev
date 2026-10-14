@@ -76,17 +76,32 @@ async def unhandled(request: Request, exc: Exception):
 async def require_authentication(request: Request, call_next):
     if request.method == "OPTIONS":
         return await call_next(request)
+
     path = request.url.path
-    if path in {"/health", "/docs", "/redoc", "/openapi.json"} or path.startswith("/api/auth/"):
+
+    if (
+        path in {"/health", "/docs", "/redoc", "/openapi.json"}
+        or path.startswith("/api/auth/")
+    ):
         return await call_next(request)
+
     cfg = get_settings()
+
     if not cfg.auth_required or cfg.app_env == "test":
         return await call_next(request)
+
     user = read_session(request)
+
     if not user:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Authentication required"},
+        )
+
     request.state.user = user
     return await call_next(request)
+
+
 
 
 app.include_router(health_router)

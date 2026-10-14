@@ -9,40 +9,50 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 
-PLANNER_SYSTEM = """You are the Planner Agent in a multi-agent software development system.
-Return ONLY valid JSON (no markdown) with these keys:
-project_goal (string),
-requirements (list of strings),
+PLANNER_SYSTEM = """You are the Planner Agent in a software development system.
+Return ONLY one valid JSON object. Do not use markdown or explanations.
+
+Required keys:
+project_goal (string), requirements (list of strings),
 frontend (object with pages, components, ui_approach),
 backend (object with framework, services, database),
 database (object with type, models),
-apis (list of {method, path, description}),
+apis (list of objects with method, path, description),
 files (list of relative paths),
-tasks (list of {id, title, description, owner}),
-testing (list of strings),
-evaluation (list of strings),
-expected_output (string),
-assumptions (list of strings),
-dependencies (list of strings),
-risks (list of strings),
+tasks (list of objects with id, title, description, owner),
+testing (list of strings), evaluation (list of strings),
+expected_output (string), assumptions (list of strings),
+dependencies (list of strings), risks (list of strings),
 technical_notes (list of strings),
-creation_tasks (list of {type, prompt}; empty if unused).
-Owners must be planner, coder, tester, or reviewer. Do not write implementation code.
-Do not dump the raw input JSON into project_goal. Summarize the user's actual software request."""
-
-CODER_SYSTEM = """You are the Coder Agent. You must produce a complete, runnable project as files.
-Return ONLY valid JSON:
-{"files": [{"path": "relative/path.py", "content": "full file contents"}], "notes": []}
+creation_tasks (list of objects with type and prompt).
 
 Rules:
-- Create a small Python FastAPI service under src/ plus tests/ and README.md.
-- Include src/records.py domain logic and src/api.py FastAPI CRUD app named `app`.
-- Every path is relative to the project workspace. No absolute paths, no '..'.
-- Include pytest tests that can run with: python -m pytest tests -q
-- Include pytest.ini with pythonpath = . and a requirements.txt listing pytest and fastapi.
-- Put real implementation in file contents. Do not describe code in notes instead of files.
-- Prefer stdlib plus pytest and FastAPI. Do not require network access.
-- If feedback describes failing tests, fix those files."""
+- Plan only the user's actual request.
+- Do not write implementation code.
+- Use at most 4 requirements, 5 files, 4 tasks, and 4 APIs.
+- Use at most 2 items in each remaining list.
+- Keep strings concise, preferably under 100 characters.
+- Owners must be planner, coder, tester, or reviewer.
+- Use empty lists when a field has no items.
+- Do not duplicate information across fields.
+- Return complete, valid JSON and nothing else."""
+
+CODER_SYSTEM = """You are the Coder Agent. Implement the user's request according to the approved plan.
+
+Return ONLY valid JSON in this format:
+{"files":[{"path":"relative/path","content":"complete file contents"}],"notes":[]}
+
+Rules:
+- Follow the approved plan and requested technologies.
+- Generate a small, complete, runnable implementation.
+- Include only essential files; maximum 5 files.
+- Include application code, required dependencies, and focused tests.
+- Use concise code and avoid unnecessary comments or features.
+- Use relative file paths only; never use absolute paths or '..'.
+- Return complete file contents, not snippets or placeholders.
+- Escape newlines and special characters correctly inside JSON strings.
+- Do not include markdown fences or explanations outside the JSON.
+- Ensure the response fits within the output-token limit."""
 
 TESTER_SYSTEM = """You are the Tester Agent. Summarize executed test results.
 Do not invent passing tests. Use only the provided execution log.
@@ -95,28 +105,140 @@ class OpenAILLMProvider(LLMProvider):
     def name(self) -> str:
         return "openai"
 
+    def _connection(self, settings):
+        return settings.openai_api_key, None
+
     def complete(self, system: str, user: str) -> tuple[str, dict[str, Any]]:
         from langchain_openai import ChatOpenAI
         from langchain_core.messages import HumanMessage, SystemMessage
 
         settings = get_settings()
+        api_key, base_url = self._connection(settings)
+
+        client_options = {}
+        if base_url:
+            client_options["base_url"] = base_url
+
+        # Agent stages require JSON payloads. Ask OpenRouter for JSON mode so
+        # its free-model router can select a compatible model and the response
+        # can be parsed by the workflow.
+        if self.name == "openrouter" and "json" in system.lower():
+            client_options["model_kwargs"] = {
+                "response_format": {"type": "json_object"},
+                # OpenRouter supports this for reasoning models; it limits
+                # internal reasoning so more of the completion budget remains
+                # for the required JSON file payload.
+                "reasoning_effort": "low",
+            }
+
+        if "coder agent" in system.lower():
+            max_tokens = 8192
+        elif "planner agent" in system.lower():
+            max_tokens = 4096
+        else:
+            max_tokens = 4096
         llm = ChatOpenAI(
-            api_key=settings.openai_api_key,
+            api_key=api_key,
             model=settings.model_name,
             temperature=0.2,
-            max_tokens=4096,
+            max_tokens=max_tokens,
+            **client_options,
         )
-        msg = llm.invoke([SystemMessage(content=system), HumanMessage(content=user)])
-        usage: dict[str, Any] = {"source": "openai"}
-        meta = getattr(msg, "usage_metadata", None) or {}
-        if meta:
-            usage["prompt_tokens"] = meta.get("input_tokens")
-            usage["completion_tokens"] = meta.get("output_tokens")
-        else:
-            usage["prompt_tokens"] = None
-            usage["completion_tokens"] = None
-        return str(msg.content), usage
+        msg = llm.invoke(
+            [SystemMessage(content=system), HumanMessage(content=user)]
+        )
 
+        content = str(msg.content)
+        usage: dict[str, Any] = {"source": self.name}
+        meta = getattr(msg, "usage_metadata", None) or {}
+        response_meta = getattr(msg, "response_metadata", None) or {}
+        token_usage = response_meta.get("token_usage") or {}
+
+        usage["prompt_tokens"] = (
+            meta.get("input_tokens")
+            if meta.get("input_tokens") is not None
+            else token_usage.get("prompt_tokens")
+        )
+        usage["completion_tokens"] = (
+            meta.get("output_tokens")
+            if meta.get("output_tokens") is not None
+            else token_usage.get("completion_tokens")
+        )
+        usage["finish_reason"] = response_meta.get("finish_reason")
+        usage["response_length"] = len(content)
+
+        return content, usage
+
+
+class OpenRouterLLMProvider(OpenAILLMProvider):
+    @property
+    def name(self) -> str:
+        return "openrouter"
+
+    def _connection(self, settings):
+        return (
+            settings.openrouter_api_key,
+            "https://openrouter.ai/api/v1",
+        )
+
+class GeminiLLMProvider(LLMProvider):
+    """Google Gemini provider using the Google Gen AI SDK."""
+
+    @property
+    def name(self) -> str:
+        return "gemini"
+
+    def complete(self, system: str, user: str) -> tuple[str, dict[str, Any]]:
+        from google import genai
+        from google.genai import types
+
+        settings = get_settings()
+
+        if not settings.gemini_api_key.strip():
+            raise RuntimeError(
+                "GEMINI_API_KEY is missing from the root .env file."
+            )
+
+        client = genai.Client(
+            api_key=settings.gemini_api_key.strip()
+        )
+
+        response = client.models.generate_content(
+            model=settings.model_name,
+            contents=user,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                temperature=0.2,
+                max_output_tokens=4096,
+                response_mime_type="application/json",
+            ),
+        )
+
+        result = response.text
+
+        if not result:
+            raise RuntimeError(
+                "Gemini returned an empty response. "
+                "Check the model, API access, and response feedback."
+            )
+
+        usage: dict[str, Any] = {
+            "source": "gemini",
+            "prompt_tokens": None,
+            "completion_tokens": None,
+        }
+
+        metadata = getattr(response, "usage_metadata", None)
+
+        if metadata is not None:
+            usage["prompt_tokens"] = getattr(
+                metadata, "prompt_token_count", None
+            )
+            usage["completion_tokens"] = getattr(
+                metadata, "candidates_token_count", None
+            )
+
+        return result, usage
 
 class UnconfiguredLLMProvider(LLMProvider):
     @property
@@ -132,10 +254,21 @@ class UnconfiguredLLMProvider(LLMProvider):
 
 def get_llm() -> LLMProvider:
     settings = get_settings()
-    if settings.openai_api_key.strip() and not settings.demo_mode:
-        return OpenAILLMProvider()
+
     if settings.demo_mode:
         return DemoLLMProvider()
+
+    provider = settings.llm_provider.strip().lower()
+
+    if provider == "gemini" and settings.gemini_api_key.strip():
+        return GeminiLLMProvider()
+
+    if provider == "openrouter" and settings.openrouter_api_key.strip():
+        return OpenRouterLLMProvider()
+
+    if provider == "openai" and settings.openai_api_key.strip():
+        return OpenAILLMProvider()
+
     return UnconfiguredLLMProvider()
 
 
@@ -522,4 +655,6 @@ def test_get_update_delete():
     missing = client.get("/students/s9")
     assert missing.status_code == 404
 '''
+
+
 

@@ -94,24 +94,66 @@ class RequirementEvaluator(Evaluator):
     name = "requirements"
 
     def evaluate(self, context: dict[str, Any]) -> dict[str, Any]:
+        from pathlib import PurePosixPath
+
         plan = context.get("plan") or {}
         files = context.get("generated_files") or []
+
+        normalized_files = [
+            str(f).replace("\\", "/").lstrip("./")
+            for f in files
+        ]
+
         expected = str(plan.get("expected_output") or "").lower()
-        has_tests = any(str(f).startswith("tests/") or "/tests/" in str(f) for f in files)
-        has_readme = any(str(f).lower().endswith("readme.md") for f in files)
-        has_src = any(str(f).startswith("src/") for f in files)
-        passed = bool(files) and has_tests and (has_src or has_readme or "python" in expected)
+
+        has_tests = any(
+            PurePosixPath(f).name.lower().startswith("test_")
+            or PurePosixPath(f).name.lower().endswith("_test.py")
+            or "tests" in PurePosixPath(f).parts
+            for f in normalized_files
+        )
+
+        has_readme = any(
+            PurePosixPath(f).name.lower() == "readme.md"
+            for f in normalized_files
+        )
+
+        has_src = any(
+            PurePosixPath(f).parts[0].lower() in {"src", "app"}
+            for f in normalized_files
+            if PurePosixPath(f).parts
+        )
+
+        has_python = any(
+            PurePosixPath(f).suffix.lower() == ".py"
+            for f in normalized_files
+        )
+
+        # Accept common Python project layouts, including projects
+        # whose Python files are located at the repository root.
+        has_implementation = has_src or has_python or "python" in expected
+
         missing = []
-        if not files:
+
+        if not has_implementation:
             missing.append("No implementation files")
+
         if not has_tests:
-            missing.append("No tests")
+            missing.append("No test files")
+
         if not has_readme:
             missing.append("No README.md")
+
+        passed = not missing and bool(normalized_files)
+
         return {
             "name": self.name,
-            "passed": passed and not missing,
-            "detail": "Plan artifacts present" if passed and not missing else "Plan artifacts incomplete",
+            "passed": passed,
+            "detail": (
+                "Plan artifacts present"
+                if passed
+                else "Plan artifacts incomplete"
+            ),
             "failures": missing,
             "score": None,
         }

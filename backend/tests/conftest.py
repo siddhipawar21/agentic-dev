@@ -14,6 +14,11 @@ def test_env(tmp_path_factory):
     os.environ["APP_ENV"] = "test"
     os.environ["DEMO_MODE"] = "true"
     os.environ["OPENAI_API_KEY"] = ""
+
+    # Disable Google OAuth credentials during tests.
+    os.environ["GOOGLE_CLIENT_ID"] = ""
+    os.environ["GOOGLE_CLIENT_SECRET"] = ""
+    os.environ["SESSION_SECRET"] = ""
     os.environ["DATABASE_URL"] = f"sqlite:///{data / 'episodic.db'}"
     os.environ["CHROMA_PATH"] = str(data / "chroma")
     os.environ["GENERATED_PROJECTS_PATH"] = str(data / "generated")
