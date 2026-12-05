@@ -57,8 +57,20 @@ export function loginUrl(next?: string | null) {
 }
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
-  const res = await fetch(`${API_URL}/api/auth/config`, { cache: "no-store", credentials: "include" });
-  if (!res.ok) {
+  try {
+    const res = await fetch(`${API_URL}/api/auth/config`, { cache: "no-store", credentials: "include" });
+    if (!res.ok) {
+      return {
+        google_configured: false,
+        auth_required: true,
+        frontend_url: "",
+        redirect_uri: "",
+        missing: ["AUTH_SERVICE"],
+        session_ttl_hours: 168,
+      };
+    }
+    return res.json();
+  } catch {
     return {
       google_configured: false,
       auth_required: true,
@@ -68,14 +80,17 @@ export async function fetchAuthConfig(): Promise<AuthConfig> {
       session_ttl_hours: 168,
     };
   }
-  return res.json();
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
-  const res = await fetch(`${API_URL}/api/auth/me`, { cache: "no-store", credentials: "include" });
-  if (res.status === 401) return null;
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/api/auth/me`, { cache: "no-store", credentials: "include" });
+    if (res.status === 401) return null;
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }
 
 export function googleStartUrl(next?: string | null) {

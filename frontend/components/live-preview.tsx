@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API_URL } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/card";
+import { previewBadge, showsFrontendFirst } from "@/lib/preview-target";
 import {
   previewIsBlocked,
   previewIsReady,
@@ -19,7 +20,14 @@ type Runtime = {
   port?: number | null;
   health?: string;
   preview_url?: string | null;
+  app_url?: string | null;
   open_path?: string;
+  preview_target?: string;
+  has_frontend?: boolean;
+  frontend_url?: string | null;
+  backend_url?: string | null;
+  frontend_status?: string;
+  backend_status?: string;
   isolation?: string | null;
   logs?: string;
   last_updated?: string | null;
@@ -41,11 +49,17 @@ export function LivePreviewPanel({
   phase,
   status,
   plannedApis,
+  previewError,
+  canRetry,
+  evaluationFailure,
 }: {
   projectId: string;
   phase?: string | null;
   status?: string | null;
   plannedApis?: Array<{ method?: string; path?: string }>;
+  previewError?: string | null;
+  canRetry?: boolean;
+  evaluationFailure?: string | null;
 }) {
   const [rt, setRt] = useState<Runtime | null>(null);
   const [tab, setTab] = useState<"preview" | "api" | "console">("preview");
@@ -57,12 +71,13 @@ export function LivePreviewPanel({
   const [headers, setHeaders] = useState('{"Content-Type": "application/json"}');
   const [probe, setProbe] = useState<Record<string, unknown> | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
+  const choseTab = useRef(false);
 
   const allowed = previewIsReady(phase, status);
   const starting = previewIsStarting(phase, status);
   const blocked = previewIsBlocked(phase, status);
   const endpoints = plannedApis && plannedApis.length > 0 ? plannedApis : DEFAULT_ENDPOINTS;
-  const isApi = ["fastapi", "flask", "python"].includes(rt?.app_type || "");
+  const frontendFirst = rt ? showsFrontendFirst(rt) : false;
 
   const refresh = useCallback(async () => {
     if (!allowed && !starting) return;
@@ -80,6 +95,7 @@ export function LivePreviewPanel({
   }, [allowed, starting, projectId, phase, status]);
 
   useEffect(() => {
+    choseTab.current = false;
     if (!allowed && !starting) {
       setRt(null);
       return;
@@ -90,10 +106,14 @@ export function LivePreviewPanel({
   }, [projectId, allowed, starting, refresh]);
 
   useEffect(() => {
-    if (isApi) setTab("api");
-  }, [isApi]);
+    if (!rt || choseTab.current) return;
+    if (rt.state !== "RUNNING" && rt.state !== "FAILED") return;
+    choseTab.current = true;
+    setTab(showsFrontendFirst(rt) ? "preview" : "api");
+  }, [rt, frontendFirst]);
 
-  const iframeSrc = rt?.preview_url ? `${API_URL}${rt.preview_url}` : "";
+  const iframeSrc = rt?.frontend_url || (frontendFirst && rt?.app_url ? rt.app_url : (rt?.preview_url && frontendFirst ? `${API_URL}${rt.preview_url}` : ""));
+  const shownState = previewBadge(rt || {}, allowed);
   const copy = previewUnavailableCopy(phase, status);
 
   const statusCode = useMemo(() => {
@@ -102,16 +122,42 @@ export function LivePreviewPanel({
   }, [probe]);
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l border-border/60 bg-card/55 backdrop-blur-md">
+    <aside className="flex h-full min-h-0 flex-col overflow-hidden border-l border-border/60 bg-card/55 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em]">Live preview</span>
-        <Badge tone={rt?.state === "RUNNING" ? "ok" : rt?.state === "FAILED" ? "bad" : "neutral"}>
-          {allowed ? rt?.state || "IDLE" : "UNAVAILABLE"}
+        <Badge tone={shownState === "RUNNING" ? "ok" : shownState === "FAILED" ? "bad" : "neutral"}>
+          {shownState}
         </Badge>
-        {rt?.demo_simulated ? <Badge tone="demo">DEMO / SIMULATED</Badge> : allowed ? <Badge>REAL EXECUTION</Badge> : null}
+        {allowed ? <Badge>Application</Badge> : null}
       </div>
       {blocked && !starting && (
-        <div className="flex-1 p-4 text-sm leading-6 text-muted-foreground">{copy}</div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm leading-6 text-muted-foreground">
+          <p>{previewError || copy}</p>
+          {blocked && evaluationFailure ? <p className="mt-2 text-xs text-destructive">{evaluationFailure}</p> : null}
+          {canRetry ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setRt((await api.runtime.restart(projectId)) as Runtime);
+                  toast.success("Preview retry requested");
+                } catch (e) {
+                  const message = e instanceof Error ? e.message : "Preview failed to start";
+                  setError(message);
+                  toast.error(message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Retry preview
+            </Button>
+          ) : null}
+          {error ? <p className="text-destructive">{error}</p> : null}
+        </div>
       )}
       {starting && (!rt || rt.state === "STARTING" || rt.state === "BUILDING") && (
         <div className="p-4 text-sm text-muted-foreground">Starting application…</div>
@@ -122,8 +168,13 @@ export function LivePreviewPanel({
             <div>Port {rt?.port ?? "—"}</div>
             <div>Health {rt?.health ?? "stopped"}</div>
             <div>Type {rt?.app_type ?? "—"}</div>
-            <div>Updated {rt?.last_updated ? new Date(rt.last_updated).toLocaleTimeString() : "—"}</div>
+            <div>Preview {rt?.preview_target ?? "—"}</div>
+            <div>Frontend {rt?.frontend_status ?? "—"}</div>
+            <div>Backend {rt?.backend_status ?? "—"}</div>
+            <div className="col-span-2 truncate">Frontend URL {rt?.frontend_url || (frontendFirst ? iframeSrc : "—") || "—"}</div>
+            <div className="col-span-2 truncate">Backend URL {rt?.backend_url || "—"}</div>
           </div>
+          {rt?.error ? <p className="px-3 py-2 text-xs text-destructive">{rt.error}</p> : null}
           <div className="flex flex-wrap gap-1 border-b border-border/60 px-2 py-2">
             <Button
               size="sm"
@@ -201,17 +252,45 @@ export function LivePreviewPanel({
           </div>
           {error && <p className="px-3 text-xs text-muted-foreground">{error}</p>}
           <div className="min-h-0 flex-1 overflow-hidden">
-            {tab === "preview" &&
-              (iframeSrc && rt?.state === "RUNNING" ? (
+            {tab === "preview" && (
+              iframeSrc && rt?.state === "RUNNING" ? (
                 <iframe title="Generated application preview" src={iframeSrc} className="h-full w-full bg-background" />
+              ) : !rt?.has_frontend && rt?.state === "RUNNING" ? (
+                <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                  <div className="mb-2 text-3xl">⚙️</div>
+                  <h3 className="mb-1 text-sm font-semibold">Backend-Only Service</h3>
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    This project was planned as a backend API service without a user-facing frontend. Swagger UI is available in the API explorer.
+                  </p>
+                  <div className="mt-4 flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setTab("api")}>
+                      Open API Explorer
+                    </Button>
+                    {rt?.backend_url && (
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={rt.backend_url} target="_blank" rel="noreferrer">
+                          Open Swagger UI &rarr;
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                </div>
               ) : (
                 <div className="p-4 text-sm text-muted-foreground">
                   {rt?.state === "STARTING" || rt?.state === "BUILDING" ? "Starting application…" : copy}
                 </div>
-              ))}
+              )
+            )}
             {tab === "api" && (
               <div className="h-full space-y-2 overflow-auto p-3 text-xs">
                 <p className="text-muted-foreground">Requests go to the generated application through the platform proxy. No static responses.</p>
+                {rt?.backend_url ? (
+                  <p>
+                    <a href={rt.backend_url} target="_blank" rel="noreferrer">
+                      API documentation
+                    </a>
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-1">
                   {endpoints.map((s) => (
                     <Button

@@ -60,15 +60,15 @@ See `.env.example`. Never put secrets in frontend source.
 
 | Variable | Purpose |
 | --- | --- |
-| `DEMO_MODE` | `true` uses a labeled demo LLM |
-| `OPENAI_API_KEY` | Required only for live LLM |
+| `LLM_PROVIDER` | `openrouter`, `openai`, or `gemini` |
+| `OPENROUTER_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | Server-side provider key. Never put this in frontend code. |
 | `MODEL_NAME` | Default `gpt-4o-mini` |
 | `DATABASE_URL` | SQLite URL |
 | `CHROMA_PATH` | Chroma persistence directory |
 | `GITHUB_TOKEN` | Optional GitHub automation |
 | `CORS_ORIGINS` | Allowed frontend origins |
 
-If `OPENAI_API_KEY` is empty, the API still starts and reports **LLM provider not configured** / **DEMO MODE**.
+If the selected provider has no API key, the API still starts and reports that the provider is not configured. Workflows stop instead of inventing a plan or source files.
 
 ## Backend setup
 
@@ -127,24 +127,24 @@ Local demo account (not Google, labeled on `/login`):
 
 Secrets never ship in the frontend bundle. Pytest sets `APP_ENV=test` so API tests do not require a Google account.
 
-## Demo mode
+## Provider
 
-`DEMO_MODE=false` is the normal configuration. `DEMO_MODE=true` is for internal tests only:
+The planner, coder, and reviewer call the configured provider. If the key is missing, the model is rejected, or the account quota is exhausted, the run fails with that error. The application does not substitute a local plan or local source files.
 
-`DEMO_MODE=true` (internal tests):
+Start the backend with the provider values already in `.env`. This script does not print secrets and uses `BACKEND_PORT` from `.env` (default `18765`):
 
-- Planner/Coder/Reviewer LLM calls are **DEMO / SIMULATED**
-- Coder still writes real files
-- Tester still runs **real pytest**
-- Evaluation harness uses real syntax/test/requirement/review checks
-- UI shows **DEMO MODE** / **DEMO RUN**
+```powershell
+powershell -File scripts\start-demo.ps1
+```
+
+The frontend `NEXT_PUBLIC_API_URL` must use that same port. Approve the plan when the run pauses, then open Live Preview after evaluation passes.
 
 ## Real API configuration
 
 ```
-DEMO_MODE=false
-OPENAI_API_KEY=...
-MODEL_NAME=gpt-4o-mini
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=...
+MODEL_NAME=openrouter/free
 ```
 
 Restart the backend. Health should report the provider as configured.
@@ -176,7 +176,7 @@ cd frontend
 npm test
 ```
 
-Coverage includes missing API keys, DEMO_MODE, workflow transitions, evaluation/feedback routing, invalid requests, and empty projects.
+Coverage includes missing API keys, workflow transitions, evaluation/feedback routing, invalid requests, and empty projects.
 
 ## API documentation
 

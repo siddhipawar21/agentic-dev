@@ -3,6 +3,8 @@ from typing import Any, TypedDict
 
 class WorkflowState(TypedDict, total=False):
     user_request: str
+    project_name: str
+    description: str
     project_id: str
     session_id: str
     run_id: str
@@ -30,3 +32,11 @@ class WorkflowState(TypedDict, total=False):
     plan_approved: bool
     phase: str
     approval_notes: str
+    last_failure_signature: str
+    identical_failure_count: int
+    repair_history: list[dict[str, Any]]
+    dependencies_installed: list[str]
+    database_config: dict[str, Any]
+    preview_status: dict[str, Any]
+    verification_results: dict[str, Any]
+    self_healing_log: list[dict[str, Any]]

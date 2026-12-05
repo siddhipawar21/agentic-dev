@@ -24,7 +24,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "6. AI-generated code and content",
-    body: "Plans, source files, tests, reviews, and assistant replies may be produced by software agents and third-party models. Output can be incomplete, incorrect, insecure, or biased. Demo or simulated model text is labeled when that mode is active; tests and file writes still execute on this machine.",
+    body: "Plans, source files, tests, reviews, and assistant replies may be produced by software agents and third-party models. Output can be incomplete, incorrect, insecure, or biased. Tests and file writes execute on this machine.",
   },
   {
     title: "7. User responsibility for reviewing generated code",

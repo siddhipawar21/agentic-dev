@@ -13,6 +13,7 @@ type Diagnosis = {
   actual_error?: string;
   logs?: string;
   likely_cause?: string;
+  context_note?: string;
   recommended_solutions?: string[];
   next_steps?: string[];
   affected_files?: string[];
@@ -51,16 +52,17 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
   }
 
   return (
-    <section className="border-b border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground">
+    <section className="min-w-0 border-b border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-destructive">{data.agent} failed</p>
       <p className="mt-1 font-medium">{data.stage}</p>
-      <p className="mt-2">{data.actual_error}</p>
+      <p className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">{data.actual_error}</p>
       {data.likely_cause && (
-        <p className="mt-2">
+        <p className="mt-2 break-words">
           <span className="text-muted-foreground">Cause: </span>
           {data.likely_cause}
         </p>
       )}
+      {data.context_note ? <p className="mt-2 text-muted-foreground">{data.context_note}</p> : null}
       {!!data.recommended_solutions?.length && (
         <ol className="mt-3 list-decimal space-y-1 pl-5">
           {data.recommended_solutions.map((item) => (
@@ -68,7 +70,12 @@ export function FailureDiagnosis({ runId }: { runId: string }) {
           ))}
         </ol>
       )}
-      {data.logs ? <pre className="mt-3 max-h-40 overflow-auto bg-background p-3 font-mono text-[11px] text-foreground">{data.logs}</pre> : null}
+      {data.logs ? (
+        <div className="mt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Complete pytest traceback</p>
+          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words bg-background p-3 font-mono text-[11px] text-foreground">{data.logs}</pre>
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"

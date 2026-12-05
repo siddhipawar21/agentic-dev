@@ -11,8 +11,9 @@ from app.creation.providers import provider_status, run_creation_tasks
 from app.auth.access import owned_project
 from app.models.schemas import RuntimeProbeRequest
 from app.runtime.detect import detect_app_type
-from app.runtime.service import runtime_service
+from app.runtime.service import PreviewStartError, runtime_service
 from app.services.workspace import workspace_service
+from app.utils.paths import PathTraversalError, safe_workspace_path
 
 router = APIRouter(tags=["runtime"])
 
@@ -54,6 +55,8 @@ def runtime_start(request: Request, project_id: str) -> dict:
         return runtime_service.start(project_id)
     except FileNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
+    except PreviewStartError as exc:
+        raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(400, str(exc)) from exc
 
@@ -121,7 +124,10 @@ async def runtime_proxy(project_id: str, request: Request, full_path: str = "") 
     _require_project(request, project_id)
     static_root = runtime_service.static_root(project_id)
     if static_root:
-        target = Path(static_root) / (full_path or "index.html")
+        try:
+            target = safe_workspace_path(Path(static_root), full_path or "index.html")
+        except PathTraversalError as exc:
+            raise HTTPException(404, "Static file not found") from exc
         if not target.is_file():
             raise HTTPException(404, "Static file not found")
         return FileResponse(target)

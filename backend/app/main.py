@@ -33,12 +33,30 @@ limiter = Limiter(key_func=get_remote_address, default_limits=[settings.request_
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    import asyncio
+
+    from app.services.workflow import recover_interrupted_runs, watch_runs
+
+    import logging
+
+    from app.config import listening_backend_port
+
+    bound = listening_backend_port(settings.backend_port)
+    if bound != int(settings.backend_port):
+        logging.getLogger(__name__).warning(
+            "Process listen port %s does not match BACKEND_PORT %s. Health reports the listen port.",
+            bound,
+            settings.backend_port,
+        )
     init_db()
     settings.chroma_dir.mkdir(parents=True, exist_ok=True)
     settings.workspace_root.mkdir(parents=True, exist_ok=True)
-    _ = semantic_memory
+    semantic_memory.open()
     _ = workspace_service
+    recover_interrupted_runs()
+    watchdog = asyncio.create_task(watch_runs())
     yield
+    watchdog.cancel()
     from app.runtime.service import runtime_service
 
     runtime_service.stop_all()
@@ -80,7 +98,7 @@ async def require_authentication(request: Request, call_next):
     path = request.url.path
 
     if (
-        path in {"/health", "/docs", "/redoc", "/openapi.json"}
+        path in {"/health", "/api/health", "/docs", "/redoc", "/openapi.json"}
         or path.startswith("/api/auth/")
     ):
         return await call_next(request)

@@ -112,8 +112,9 @@ class EpisodicMemory:
 def _summarize(payload: dict[str, Any] | None) -> str:
     if not payload:
         return ""
-    text = str(payload)[:400]
-    return text
+    from app.utils.security import redact_sensitive
+
+    return redact_sensitive(str(payload)[:400])
 
 
 episodic_memory = EpisodicMemory()

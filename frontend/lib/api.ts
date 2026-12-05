@@ -1,3 +1,4 @@
+import { classifyApiFailure } from "./api-error";
 import { API_URL } from "./utils";
 import type {
   AgentEvent,
@@ -8,20 +9,38 @@ import type {
   WorkflowRun,
 } from "@/types";
 
+export class ApiError extends Error {
+  status?: number;
+  kind: string;
+
+  constructor(message: string, status: number | undefined, kind: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers || {}),
-    },
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers || {}),
+      },
+      cache: "no-store",
+    });
+  } catch {
+    const failure = classifyApiFailure(undefined, "", true);
+    throw new ApiError(failure.message, undefined, failure.kind);
+  }
   if (res.status === 401 && typeof window !== "undefined") {
-    const path = window.location.pathname;
-    if (path !== "/login" && path !== "/signup" && path !== "/" && path !== "/terms" && path !== "/privacy") {
-      const next = encodeURIComponent(path + window.location.search);
+    const page = window.location.pathname;
+    if (page !== "/login" && page !== "/signup" && page !== "/" && page !== "/terms" && page !== "/privacy") {
+      const next = encodeURIComponent(page + window.location.search);
       window.location.href = `/login?next=${next}&error=session_expired`;
     }
   }
@@ -33,13 +52,24 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* ignore */
     }
-    throw new Error(typeof detail === "string" ? detail : "Request failed");
+    const text = typeof detail === "string" ? detail : "Request failed";
+    const failure = classifyApiFailure(res.status, text);
+    throw new ApiError(failure.message, res.status, failure.kind);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
-  health: () => req<Health>("/health"),
+  health: async () => {
+    try {
+      return await req<Health>("/health");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return req<Health>("/api/health");
+      }
+      throw err;
+    }
+  },
   stats: () => req<Stats>("/api/stats"),
   integrations: () => req<Record<string, unknown>>("/api/integrations"),
   projects: {
@@ -51,22 +81,35 @@ export const api = {
     fileContent: (id: string, path: string) =>
       req<{ path: string; content: string }>(`/api/projects/${id}/files/content?path=${encodeURIComponent(path)}`),
     downloadUrl: (id: string) => `${API_URL}/api/projects/${id}/download`,
+    update: (id: string, body: Partial<Project>) =>
+      req<Project>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    archive: (id: string) => req<Project>(`/api/projects/${id}/archive`, { method: "POST" }),
+    restore: (id: string) => req<Project>(`/api/projects/${id}/restore`, { method: "POST" }),
+    duplicate: (id: string) => req<Project>(`/api/projects/${id}/duplicate`, { method: "POST" }),
+    remove: (id: string) => req<{ deleted: boolean }>(`/api/projects/${id}?confirm=delete`, { method: "DELETE" }),
+    continue: (id: string, body: { user_request: string; requirement_kind: string }) =>
+      req<WorkflowRun>(`/api/projects/${id}/continue`, { method: "POST", body: JSON.stringify(body) }),
+    compare: (id: string, left: string, right: string) =>
+      req<Record<string, unknown>>(`/api/projects/${id}/compare?left=${encodeURIComponent(left)}&right=${encodeURIComponent(right)}`),
     runs: (id: string) => req<WorkflowRun[]>(`/api/projects/${id}/runs`),
-    demoStudent: () => req<Project>("/api/projects/demo/student-api", { method: "POST" }),
   },
   workflow: {
-    plan: (body: { project_id: string; user_request?: string; demo_scenario?: string }) =>
-      req<{ plan: Record<string, unknown>; demo_mode: boolean; identity: string[] }>("/api/workflow/plan", {
+    plan: (body: { project_id: string; user_request?: string }) =>
+      req<{ plan: Record<string, unknown>; provider?: string; model?: string; identity: string[] }>("/api/workflow/plan", {
         method: "POST",
         body: JSON.stringify(body),
       }),
-    run: (body: { project_id: string; user_request?: string; max_iterations?: number; demo_scenario?: string }) =>
+    run: (body: { project_id: string; user_request?: string; max_iterations?: number }) =>
       req<WorkflowRun>("/api/workflow/run", { method: "POST", body: JSON.stringify(body) }),
     list: () => req<WorkflowRun[]>("/api/workflow"),
     get: (id: string) => req<WorkflowRun>(`/api/workflow/${id}`),
-    status: (id: string) => req<{ status: string; phase?: string; plan_approved?: boolean; iteration_count: number; max_iterations: number; demo_mode: boolean; demo_scenario?: string; error_message: string }>(`/api/workflow/${id}/status`),
+    status: (id: string) => req<{ status: string; phase?: string; plan_approved?: boolean; iteration_count: number; max_iterations: number; demo_mode: boolean; demo_scenario?: string; error_message: string; latest_diagnostic?: string; current_operation?: string }>(`/api/workflow/${id}/status`),
     events: (id: string) => req<AgentEvent[]>(`/api/workflow/${id}/events`),
-    outputs: (id: string) => req<{ outputs: { agent: string; iteration: number; output: Record<string, unknown> }[] }>(`/api/workflow/${id}/outputs`),
+    outputs: (id: string) =>
+      req<{
+        outputs: { agent: string; iteration: number; output: Record<string, unknown> }[];
+        coder_worker_summary?: Record<string, unknown> | null;
+      }>(`/api/workflow/${id}/outputs`),
     getPlan: (id: string) =>
       req<{ run_id: string; project_id: string; status: string; phase: string; plan_approved: boolean; plan: Record<string, unknown> }>(
         `/api/workflow/${id}/plan`,
@@ -83,7 +126,12 @@ export const api = {
     previewStart: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/start`, { method: "POST" }),
     previewRestart: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/restart`, { method: "POST" }),
     previewStop: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/preview/stop`, { method: "POST" }),
-    cancel: (id: string) => req(`/api/workflow/${id}/cancel`, { method: "POST" }),
+    cancel: (id: string) =>
+      req<{ run_id: string; status: string; phase?: string; cancellation_state?: string; latest_diagnostic?: string }>(
+        `/api/workflow/${id}/cancel`,
+        { method: "POST" },
+      ),
+    resume: (id: string) => req<WorkflowRun>(`/api/workflow/${id}/resume`, { method: "POST" }),
     diagnose: (id: string) => req<Record<string, unknown>>(`/api/workflow/${id}/diagnose`),
     retry: (id: string, stage?: string) =>
       req<WorkflowRun>(`/api/workflow/${id}/retry`, { method: "POST", body: JSON.stringify({ stage: stage || null }) }),
@@ -114,7 +162,7 @@ export const api = {
   memoryStatus: () => req<Record<string, unknown>>("/api/memory/status"),
   creationTools: () => req<{ tools: Array<{ name: string; configured: boolean; media: string }> }>("/api/creation/tools"),
   assistant: (body: { message: string; project_id?: string; run_id?: string }) =>
-    req<{ reply: string; sources: string[]; demo_mode: boolean }>("/api/assistant/chat", {
+    req<{ reply: string; sources: string[] }>("/api/assistant/chat", {
       method: "POST",
       body: JSON.stringify(body),
     }),

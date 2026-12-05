@@ -39,6 +39,10 @@ class Project(Base):
     evaluation_criteria: Mapped[str] = mapped_column(Text, default="")
     max_iterations: Mapped[int] = mapped_column(Integer, default=3)
     owner_id: Mapped[str] = mapped_column(String(36), default="", index=True)
+    pinned: Mapped[bool] = mapped_column(default=False)
+    source_project_id: Mapped[str] = mapped_column(String(36), default="")
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     sessions: Mapped[list["DevSession"]] = relationship(back_populates="project")
@@ -76,8 +80,16 @@ class WorkflowRun(Base):
     cancel_requested: Mapped[bool] = mapped_column(default=False)
     error_message: Mapped[str] = mapped_column(Text, default="")
     final_output: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    current_operation: Mapped[str] = mapped_column(String(400), default="")
+    stage_attempt: Mapped[int] = mapped_column(Integer, default=0)
+    latest_diagnostic: Mapped[str] = mapped_column(Text, default="")
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_progress_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    timeout_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    worker_generation: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     project: Mapped[Project] = relationship(back_populates="runs")
@@ -187,13 +199,29 @@ def init_db() -> None:
             "plan_approved": "ALTER TABLE workflow_runs ADD COLUMN plan_approved BOOLEAN DEFAULT 0",
             "graph_snapshot": "ALTER TABLE workflow_runs ADD COLUMN graph_snapshot JSON",
             "preview": "ALTER TABLE workflow_runs ADD COLUMN preview JSON",
+            "current_operation": "ALTER TABLE workflow_runs ADD COLUMN current_operation VARCHAR(400) DEFAULT ''",
+            "stage_attempt": "ALTER TABLE workflow_runs ADD COLUMN stage_attempt INTEGER DEFAULT 0",
+            "latest_diagnostic": "ALTER TABLE workflow_runs ADD COLUMN latest_diagnostic TEXT DEFAULT ''",
+            "updated_at": "ALTER TABLE workflow_runs ADD COLUMN updated_at DATETIME",
+            "last_progress_at": "ALTER TABLE workflow_runs ADD COLUMN last_progress_at DATETIME",
+            "last_heartbeat_at": "ALTER TABLE workflow_runs ADD COLUMN last_heartbeat_at DATETIME",
+            "timeout_deadline": "ALTER TABLE workflow_runs ADD COLUMN timeout_deadline DATETIME",
+            "worker_generation": "ALTER TABLE workflow_runs ADD COLUMN worker_generation INTEGER DEFAULT 0",
         }
         for name, sql in alters.items():
             if name not in cols:
                 conn.exec_driver_sql(sql)
         project_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(projects)")]
-        if "owner_id" not in project_cols:
-            conn.exec_driver_sql("ALTER TABLE projects ADD COLUMN owner_id VARCHAR(36) DEFAULT ''")
+        project_alters = {
+            "owner_id": "ALTER TABLE projects ADD COLUMN owner_id VARCHAR(36) DEFAULT ''",
+            "pinned": "ALTER TABLE projects ADD COLUMN pinned BOOLEAN DEFAULT 0",
+            "source_project_id": "ALTER TABLE projects ADD COLUMN source_project_id VARCHAR(36) DEFAULT ''",
+            "archived_at": "ALTER TABLE projects ADD COLUMN archived_at DATETIME",
+            "updated_at": "ALTER TABLE projects ADD COLUMN updated_at DATETIME",
+        }
+        for name, sql in project_alters.items():
+            if name not in project_cols:
+                conn.exec_driver_sql(sql)
     from app.auth.passwords import seed_demo_user
 
     seed_demo_user()

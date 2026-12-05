@@ -33,7 +33,6 @@ def test_student_api_golden_path(client):
         json={
             "project_id": pid,
             "user_request": "Build a REST API for managing student records with CRUD operations, validation, and tests.",
-            "demo_scenario": "successful_run",
         },
     )
     assert run.status_code == 200

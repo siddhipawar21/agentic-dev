@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from app.agents.llm import get_llm
-from app.config import get_settings
 from app.memory.service import memory_service
 from app.models.db import AgentOutput, EvaluationResult, get_db
 from app.models.schemas import AssistantRequest, AssistantResponse
@@ -19,7 +18,6 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 @router.post("/chat", response_model=AssistantResponse)
 def chat(request: Request, body: AssistantRequest) -> AssistantResponse:
-    settings = get_settings()
     sources: list[str] = []
     facts: list[str] = []
     diagnosis = None
@@ -93,4 +91,4 @@ def chat(request: Request, body: AssistantRequest) -> AssistantResponse:
             reply = grounded
     else:
         reply = grounded
-    return AssistantResponse(reply=reply, sources=sources, demo_mode=settings.effective_demo_mode)
+    return AssistantResponse(reply=reply, sources=sources)

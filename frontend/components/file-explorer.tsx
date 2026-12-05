@@ -32,7 +32,7 @@ export function FileExplorer({
             <button
               type="button"
               onClick={() => onOpen(f.path)}
-              className={`w-full rounded px-1 py-0.5 text-left ${active === f.path ? "bg-muted" : "hover:bg-muted/60"}`}
+              className={`w-full break-all rounded px-1 py-0.5 text-left ${active === f.path ? "bg-muted font-medium" : "hover:bg-muted/60"}`}
             >
               {f.path}
             </button>
@@ -63,7 +63,7 @@ export function CodeViewer({
           </Button>
         </div>
       </div>
-      <pre className="min-h-0 flex-1 overflow-auto bg-muted/40 p-3 font-mono text-[12px] leading-5">{content || ""}</pre>
+      <pre className="min-h-0 min-w-0 flex-1 overflow-auto bg-muted/40 p-3 font-mono text-[12px] leading-5">{content || ""}</pre>
     </div>
   );
 }

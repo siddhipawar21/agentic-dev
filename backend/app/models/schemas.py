@@ -46,22 +46,43 @@ class ProjectOut(BaseModel):
     evaluation_criteria: str
     max_iterations: int
     created_at: datetime
+    updated_at: datetime | None = None
+    archived_at: datetime | None = None
+    pinned: bool = False
+    source_project_id: str = ""
+    file_count: int = 0
+    run_count: int = 0
+    latest_run_id: str = ""
+    latest_run_status: str = ""
+    latest_run_phase: str = ""
 
 
-DemoScenario = Literal[
-    "successful_run",
-    "test_failure",
-    "reviewer_failure",
-    "evaluation_failure",
-    "memory_retrieval",
-]
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    requirements: str | None = Field(default=None, max_length=8000)
+    technology_preferences: str | None = Field(default=None, max_length=2000)
+    evaluation_criteria: str | None = Field(default=None, max_length=4000)
+    pinned: bool | None = None
+
+
+class ContinueProjectRequest(BaseModel):
+    user_request: str = Field(..., min_length=8, max_length=12000)
+    requirement_kind: str = Field(default="feature", max_length=40)
+
+    @field_validator("user_request", "requirement_kind")
+    @classmethod
+    def strip_continue(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be empty")
+        return v
 
 
 class WorkflowRunRequest(BaseModel):
     project_id: str
     user_request: str | None = None
     max_iterations: int | None = Field(default=None, ge=1, le=10)
-    demo_scenario: DemoScenario | str | None = None
 
 
 class WorkflowRunOut(BaseModel):
@@ -82,6 +103,16 @@ class WorkflowRunOut(BaseModel):
     started_at: datetime | None = None
     completed_at: datetime | None = None
     created_at: datetime
+    cancel_requested: bool = False
+    current_operation: str = ""
+    latest_diagnostic: str = ""
+    last_progress_at: datetime | None = None
+    last_heartbeat_at: datetime | None = None
+    timeout_deadline: datetime | None = None
+    updated_at: datetime | None = None
+    stage_attempt: int = 0
+    worker_generation: int = 0
+    worker_active: bool = False
 
 
 class PlanModifyRequest(BaseModel):
@@ -158,13 +189,11 @@ class AssistantRequest(BaseModel):
 class AssistantResponse(BaseModel):
     reply: str
     sources: list[str] = Field(default_factory=list)
-    demo_mode: bool = False
 
 
 class PlanRequest(BaseModel):
     project_id: str
     user_request: str | None = None
-    demo_scenario: DemoScenario | str | None = None
 
 
 class RuntimeProbeRequest(BaseModel):
@@ -175,7 +204,6 @@ class RuntimeProbeRequest(BaseModel):
 
 class HealthOut(BaseModel):
     status: str
-    demo_mode: bool
     llm_configured: bool
     llm_message: str
     version: str
@@ -185,3 +213,9 @@ class HealthOut(BaseModel):
     google_oauth_configured: bool = False
     auth_required: bool = True
     isolation_mode: str = "RESTRICTED_LOCAL_MODE"
+    backend_port: int = 18765
+    llm_provider: str = ""
+    llm_model: str = ""
+    provider_ready: bool = False
+    configured_provider: str = ""
+    configured_model: str = ""

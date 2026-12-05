@@ -46,11 +46,15 @@
   --forge: #c87046;
 }
 
-html,
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 body {
   min-height: 100%;
   max-width: 100%;
-  overflow-x: clip;
   overflow-wrap: break-word;
 }
 
@@ -69,11 +73,7 @@ body > div {
   z-index: 0;
   pointer-events: none;
   background-color: hsl(var(--background));
-  background-image:
-    linear-gradient(180deg, hsl(var(--foreground) / 0.04), transparent 28%),
-    linear-gradient(to right, hsl(var(--border) / 0.9) 1px, transparent 1px),
-    linear-gradient(to bottom, hsl(var(--border) / 0.9) 1px, transparent 1px);
-  background-size: auto, 48px 48px, 48px 48px;
+  background-image: none;
 }
 
 .shader-frame {

@@ -1,0 +1,171 @@
+{
+  "gemini": {
+    "configured": true,
+    "key_length": 53,
+    "models_available": [
+      "gemini-2.5-flash",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash-preview-tts",
+      "gemini-2.5-pro-preview-tts",
+      "gemma-4-26b-a4b-it",
+      "gemma-4-31b-it",
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+      "gemini-pro-latest",
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash-image",
+      "gemini-3-flash-preview",
+      "gemini-3.1-pro-preview",
+      "gemini-3.1-pro-preview-customtools",
+      "gemini-3.1-flash-lite-preview"
+    ],
+    "tests": {
+      "gemini-2.5-flash": {
+        "ok": false,
+        "latency_ms": 1473.2,
+        "exception": "ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}}"
+      }
+    },
+    "list_models_status": 200,
+    "list_models_latency_ms": 637.1,
+    "total_models": 48
+  },
+  "groq": {
+    "configured": true,
+    "key_length": 56,
+    "models_available": [
+      "openai/gpt-oss-safeguard-20b",
+      "openai/gpt-oss-120b",
+      "canopylabs/orpheus-v1-english",
+      "whisper-large-v3-turbo",
+      "qwen/qwen3.8-27b",
+      "meta-llama/llama-prompt-guard-2-22m",
+      "canopylabs/orpheus-arabic-saudi",
+      "whisper-large-v3",
+      "openai/gpt-oss-20b",
+      "allam-2-7b",
+      "meta-llama/llama-prompt-guard-2-86m"
+    ],
+    "tests": {
+      "openai/gpt-oss-120b": {
+        "ok": true,
+        "status_code": 200,
+        "latency_ms": 935.6,
+        "parsed_json": {
+          "status": "ok",
+          "provider": "groq"
+        },
+        "ratelimit_headers": {
+          "x-ratelimit-limit-requests": "1000",
+          "x-ratelimit-limit-tokens": "8000",
+          "x-ratelimit-remaining-requests": "994",
+          "x-ratelimit-remaining-tokens": "7718",
+          "x-ratelimit-reset-requests": "8m38.4s",
+          "x-ratelimit-reset-tokens": "2.114s"
+        },
+        "usage": {
+          "queue_time": 0.327029277,
+          "prompt_tokens": 132,
+          "prompt_time": 0.027946861,
+          "completion_tokens": 66,
+          "completion_time": 0.137803043,
+          "total_tokens": 198,
+          "total_time": 0.165749904,
+          "completion_tokens_details": {
+            "reasoning_tokens": 47
+          }
+        }
+      }
+    },
+    "list_models_status": 200,
+    "list_models_latency_ms": 684.3
+  },
+  "cloudflare": {
+    "configured": true,
+    "account_id_length": 32,
+    "api_token_length": 53,
+    "tests": {
+      "@cf/meta/llama-3.1-8b-instruct-fp8": {
+        "ok": true,
+        "status_code": 200,
+        "latency_ms": 1745.2,
+        "parsed_json": {
+          "status": "ok",
+          "provider": "cloudflare"
+        },
+        "usage": {
+          "prompt_tokens": 46,
+          "completion_tokens": 14,
+          "total_tokens": 60,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "neurons": 0.9995983671396971
+        }
+      },
+      "@cf/meta/llama-3-8b-instruct": {
+        "ok": false,
+        "status_code": 410,
+        "latency_ms": 656.7,
+        "response_text": "{\"errors\":[{\"message\":\"AiError: Model has been deprecated: @cf/meta/llama-3-8b-instruct was deprecated on 2026-05-30. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/ (cb1553d8-efac-48d9-b469-a1bdd7c860d8)\",\"code\":5028}],\"success\":false,\"result\":{},\"messag"
+      }
+    }
+  },
+  "openrouter": {
+    "configured": true,
+    "key_length": 73,
+    "tests": {
+      "baidu/ernie-5.5-flash-preview:free": {
+        "ok": true,
+        "status_code": 200,
+        "latency_ms": 2774.5,
+        "parsed_json": {
+          "status": "ok",
+          "provider": "openrouter"
+        },
+        "usage": {
+          "prompt_tokens": 59,
+          "completion_tokens": 37,
+          "total_tokens": 96,
+          "cost": 0,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 0,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0,
+            "upstream_inference_prompt_cost": 0,
+            "upstream_inference_completions_cost": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 26,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      }
+    },
+    "auth_status": 200,
+    "auth_latency_ms": 790.1,
+    "key_label": "sk-or-v1-ec1...5f5",
+    "usage": 0.0001255,
+    "limit": 100,
+    "is_free_tier": true,
+    "free_models_count": 16,
+    "sample_free_models": [
+      "baidu/ernie-5.5-flash-preview:free",
+      "thinkingmachines/inkling-2-small:free",
+      "liquid/lfm-3-1.7b:free",
+      "recursive/flint-v1.0:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "dots-studio/dots-3-note-preview:free",
+      "liquid/lfm-2.5-2.6b:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "cohere/north-mini-code:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free"
+    ]
+  }
+}

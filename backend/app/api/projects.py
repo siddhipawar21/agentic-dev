@@ -3,8 +3,17 @@ from fastapi.responses import FileResponse
 
 from app.auth.access import actor_id, owned_project
 from app.models.db import utcnow
-from app.models.schemas import ProjectCreate, ProjectOut
-from app.services.workflow import create_project, list_projects
+from app.models.schemas import ContinueProjectRequest, ProjectCreate, ProjectOut, ProjectUpdate
+from app.services.projects import (
+    archive_project,
+    compare_runs,
+    continue_project,
+    delete_project,
+    duplicate_project,
+    restore_project,
+    update_project,
+)
+from app.services.workflow import create_project, list_projects, list_runs_for_project
 from app.services.workspace import workspace_service
 from app.utils.paths import PathTraversalError
 
@@ -12,6 +21,12 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
 def _out(p) -> ProjectOut:
+    runs = list_runs_for_project(p.id)
+    latest = runs[0] if runs else None
+    try:
+        file_count = workspace_service.count_files(p.id)
+    except Exception:
+        file_count = 0
     return ProjectOut(
         id=p.id,
         name=p.name,
@@ -22,27 +37,16 @@ def _out(p) -> ProjectOut:
         evaluation_criteria=p.evaluation_criteria,
         max_iterations=p.max_iterations,
         created_at=p.created_at or utcnow(),
+        updated_at=getattr(p, "updated_at", None),
+        archived_at=getattr(p, "archived_at", None),
+        pinned=bool(getattr(p, "pinned", False)),
+        source_project_id=getattr(p, "source_project_id", "") or "",
+        file_count=file_count,
+        run_count=len(runs),
+        latest_run_id=latest.id if latest else "",
+        latest_run_status=latest.status if latest else "",
+        latest_run_phase=getattr(latest, "phase", "") if latest else "",
     )
-
-
-@router.post("/demo/student-api", response_model=ProjectOut)
-def demo_student_api(request: Request) -> ProjectOut:
-    project = create_project(
-        {
-            "owner_id": actor_id(request) or "",
-            "name": "Student Management API",
-            "description": "Built-in demonstration: CRUD students with validation, tests, and a live FastAPI preview.",
-            "requirements": "Create, list, get, update, and delete students with input validation, pytest, and README.",
-            "technology_preferences": "Python, FastAPI, pytest",
-            "evaluation_criteria": "Tests must execute and pass. README required. API must serve /students.",
-            "max_iterations": 3,
-            "user_request": (
-                "Build a Student Management REST API with create, list, get, update, and delete student endpoints, "
-                "input validation, pytest coverage, and a README."
-            ),
-        }
-    )
-    return _out(project)
 
 
 @router.post("", response_model=ProjectOut)
@@ -81,6 +85,76 @@ def file_content(request: Request, project_id: str, path: str) -> dict:
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     return {"path": path, "content": content}
+
+
+@router.patch("/{project_id}", response_model=ProjectOut)
+def patch_project(request: Request, project_id: str, body: ProjectUpdate) -> ProjectOut:
+    owned_project(request, project_id)
+    try:
+        project = update_project(project_id, body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return _out(project)
+
+
+@router.post("/{project_id}/archive", response_model=ProjectOut)
+def post_archive(request: Request, project_id: str) -> ProjectOut:
+    owned_project(request, project_id)
+    return _out(archive_project(project_id))
+
+
+@router.post("/{project_id}/restore", response_model=ProjectOut)
+def post_restore(request: Request, project_id: str) -> ProjectOut:
+    owned_project(request, project_id)
+    return _out(restore_project(project_id))
+
+
+@router.post("/{project_id}/duplicate", response_model=ProjectOut)
+def post_duplicate(request: Request, project_id: str) -> ProjectOut:
+    owned_project(request, project_id)
+    try:
+        project = duplicate_project(project_id, actor_id(request) or "")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return _out(project)
+
+
+@router.post("/{project_id}/continue")
+async def post_continue(request: Request, project_id: str, body: ContinueProjectRequest):
+    from app.api.workflow import _run_out
+
+    owned_project(request, project_id)
+    try:
+        run = await continue_project(project_id, body.user_request, body.requirement_kind)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return _run_out(run)
+
+
+@router.get("/{project_id}/compare")
+def get_compare(request: Request, project_id: str, left: str, right: str) -> dict:
+    owned_project(request, project_id)
+    try:
+        return compare_runs(project_id, left, right)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.delete("/{project_id}")
+def remove_project(request: Request, project_id: str, confirm: str = "") -> dict:
+    owned_project(request, project_id)
+    if confirm != "delete":
+        raise HTTPException(
+            400,
+            "Deletion requires confirm=delete. This permanently removes the project, its runs, and its generated files.",
+        )
+    try:
+        delete_project(project_id)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"deleted": True, "project_id": project_id}
 
 
 @router.get("/{project_id}/download")

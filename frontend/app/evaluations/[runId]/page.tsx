@@ -24,7 +24,6 @@ export default function EvaluationDetailPage() {
       {!error && evals.length === 0 && <p className="text-sm text-muted-foreground">No evaluation stored yet for this run.</p>}
       <div className="flex gap-2">
         <Badge tone={!latest ? "neutral" : latest.status === "PASS" ? "ok" : "bad"}>{latest?.status || "PENDING"}</Badge>
-        {latest?.demo_simulated && <Badge tone="demo">SIMULATED</Badge>}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {(latest?.criteria || []).map((c) => (

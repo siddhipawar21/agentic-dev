@@ -12,8 +12,24 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_env(tmp_path_factory):
     data = tmp_path_factory.mktemp("data")
     os.environ["APP_ENV"] = "test"
-    os.environ["DEMO_MODE"] = "true"
     os.environ["OPENAI_API_KEY"] = ""
+    os.environ["GEMINI_API_KEY"] = ""
+    os.environ["OPENROUTER_API_KEY"] = "unit-test-key"
+    os.environ["LLM_PROVIDER"] = "openrouter"
+    os.environ["MODEL_NAME"] = "openrouter/free"
+    os.environ["PLANNER_LLM_PROVIDER"] = ""
+    os.environ["PLANNER_MODEL_NAME"] = ""
+    os.environ["CODER_LLM_PROVIDER"] = ""
+    os.environ["CODER_MODEL_NAME"] = ""
+    os.environ["DIAGNOSIS_LLM_PROVIDER"] = ""
+    os.environ["DIAGNOSIS_MODEL_NAME"] = ""
+    os.environ["REPAIR_LLM_PROVIDER"] = ""
+    os.environ["REPAIR_MODEL_NAME"] = ""
+    os.environ["REVIEWER_LLM_PROVIDER"] = ""
+    os.environ["REVIEWER_MODEL_NAME"] = ""
+    os.environ["FALLBACK_LLM_PROVIDER"] = ""
+    os.environ["FALLBACK_MODEL_NAME"] = ""
+    os.environ["LLM_ALLOW_PROVIDER_FALLBACK"] = "false"
 
     # Disable Google OAuth credentials during tests.
     os.environ["GOOGLE_CLIENT_ID"] = ""
@@ -34,6 +50,23 @@ def test_env(tmp_path_factory):
 
     runtime_service.stop_all()
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def scripted_llm(monkeypatch):
+    """Keep ordinary tests off the network. This double is not a product mode."""
+    from tests.scripted_provider import ScriptedTestProvider
+
+    provider = ScriptedTestProvider()
+
+    def _provider():
+        return provider
+
+    monkeypatch.setattr("app.agents.llm.get_llm", _provider)
+    monkeypatch.setattr("app.agents.planner.get_llm", _provider)
+    monkeypatch.setattr("app.agents.coder.get_llm", _provider)
+    monkeypatch.setattr("app.agents.reviewer.get_llm", _provider)
+    monkeypatch.setattr("app.api.assistant.get_llm", _provider)
 
 
 @pytest.fixture

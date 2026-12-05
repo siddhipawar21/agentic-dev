@@ -50,7 +50,7 @@ def test_workflow_demo_run(client):
     run = client.post("/api/workflow/run", json={"project_id": pid})
     assert run.status_code == 200
     rid = run.json()["id"]
-    assert run.json()["demo_mode"] is True
+    assert run.json()["demo_mode"] is False
     _approve_when_ready(client, rid)
     status = _wait(client, rid, timeout=180)
     assert status in {"completed", "failed"}

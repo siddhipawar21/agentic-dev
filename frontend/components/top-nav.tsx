@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
-import { Badge } from "./ui/card";
 
 export const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -26,13 +25,11 @@ function isActive(path: string, href: string) {
 }
 
 export function TopNav({
-  demo,
   extra,
   landing,
   userEmail,
   authenticated = false,
 }: {
-  demo?: boolean;
   extra?: ReactNode;
   landing?: boolean;
   userEmail?: string;
@@ -106,7 +103,6 @@ export function TopNav({
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
           {extra}
-          {demo ? <Badge tone="demo">Internal demo</Badge> : null}
           {userEmail ? (
             <span className="hidden max-w-[140px] truncate text-[11px] text-muted-foreground md:inline" title={userEmail}>
               {userEmail}

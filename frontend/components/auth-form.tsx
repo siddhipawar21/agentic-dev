@@ -41,9 +41,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }, [error]);
 
   useEffect(() => {
-    fetchCurrentUser().then((user) => {
-      if (user) router.replace(nextPath);
-    });
+    fetchCurrentUser()
+      .then((user) => {
+        if (user) router.replace(nextPath);
+      })
+      .catch(() => undefined);
     fetchAuthConfig()
       .then((cfg) => {
         setConfig(cfg);
@@ -56,6 +58,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }, [router, mode, nextPath]);
 
   const googleReady = Boolean(config?.google_configured);
+  const apiDown = Boolean(config && (config.missing || []).includes("AUTH_SERVICE"));
   const demo = config?.demo_credentials;
   const missing = (config?.missing || []).filter((item) => item.startsWith("GOOGLE") || item === "SESSION_SECRET");
 
@@ -98,7 +101,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           : "Sign in with Google or email to continue to the workspace."}
       </p>
 
-      {googleReady ? (
+      {apiDown ? (
+        <p className="mt-8 text-center text-sm text-destructive">
+          The page could not reach the API. Start the backend, then refresh this page.
+        </p>
+      ) : googleReady ? (
         <Button
           className="mt-8 w-full"
           disabled={googleBusy}
@@ -163,7 +170,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       </form>
       {demo && mode === "login" && (
         <div className="mt-6 w-full rounded-lg border border-border bg-card p-4 text-left text-sm text-card-foreground">
-          <p className="font-medium">Labeled local demo account</p>
+          <p className="font-medium">Local account</p>
           <p className="mt-2 font-mono text-xs leading-6 text-muted-foreground">
             Email: {demo.email}
             <br />

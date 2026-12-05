@@ -4,8 +4,7 @@ import json
 from typing import Any
 
 from app.agents.base import BaseAgent
-from app.agents.llm import REVIEWER_SYSTEM, get_llm, parse_json_payload
-from app.graph.scenarios import normalize_scenario, reviewer_override
+from app.agents.llm import REVIEWER_SYSTEM, get_llm, parse_json_payload, resolve_agent_llm
 from app.services.workspace import workspace_service
 
 
@@ -25,7 +24,7 @@ class ReviewerAgent(BaseAgent):
                 snippets[rel] = workspace_service.read_file(project_id, rel)[:2000]
             except Exception:
                 continue
-        llm = get_llm()
+        llm = resolve_agent_llm(get_llm, "reviewer")
         payload = {
             "plan": plan,
             "original_request": context.get("user_request", ""),
@@ -48,10 +47,6 @@ class ReviewerAgent(BaseAgent):
                 "recommendations": [],
                 "follows_plan": False,
             }
-        scenario = normalize_scenario(str(context.get("demo_scenario") or ""))
-        forced = reviewer_override(scenario, int(context.get("iteration_count") or 0))
-        if forced:
-            review.update(forced)
         if not on_disk:
             review["status"] = "FAIL"
             review.setdefault("issues", []).append("No generated files exist on disk to review.")
@@ -67,9 +62,6 @@ class ReviewerAgent(BaseAgent):
         review["agent"] = self.name
         review["reviewed_files"] = on_disk
         review["files_inspected"] = list(snippets.keys())
-        if llm.name == "demo" or scenario:
-            review["demo_simulated"] = True
-        review["demo_scenario"] = scenario
         self.memory.store_memory(
             f"Review {review.get('status')}: inspected={on_disk} issues={review.get('issues')}",
             project_id=project_id,

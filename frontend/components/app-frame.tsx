@@ -9,7 +9,6 @@ import { AssistantDock } from "./assistant/assistant-dock";
 import { CommandPalette } from "./command-palette";
 import { ActiveRunProvider } from "./active-run-provider";
 import { AppBackground } from "./app-background";
-import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { fetchCurrentUser, isProtectedPath, loginUrl, type AuthUser } from "@/lib/auth";
 
@@ -20,7 +19,6 @@ export function useAuth() {
 }
 
 function FrameInner({ children }: { children: React.ReactNode }) {
-  const [demo, setDemo] = useState(false);
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const path = usePathname();
   const router = useRouter();
@@ -29,10 +27,6 @@ function FrameInner({ children }: { children: React.ReactNode }) {
   const authPage = path === "/login" || path === "/signup";
   const legal = path === "/terms" || path === "/privacy";
   const app = !home && !authPage && !legal;
-
-  useEffect(() => {
-    api.health().then((h) => setDemo(h.demo_mode)).catch(() => setDemo(false));
-  }, []);
 
   useEffect(() => {
     fetchCurrentUser()
@@ -68,7 +62,7 @@ function FrameInner({ children }: { children: React.ReactNode }) {
       <div className={cn("relative min-h-screen bg-background text-foreground")}>
         {!home && <AppBackground />}
         <div className="relative z-20">
-          <TopNav demo={demo} landing={home} userEmail={user?.email} authenticated={Boolean(user)} />
+          <TopNav landing={home} userEmail={user?.email} authenticated={Boolean(user)} />
         </div>
         <main
           className={cn(
@@ -76,7 +70,7 @@ function FrameInner({ children }: { children: React.ReactNode }) {
             home || authPage
               ? "w-full px-0 py-0"
               : command
-                ? "h-[calc(100vh-3.5rem)] overflow-x-clip px-0 py-0"
+                ? "min-h-[calc(100dvh-3.5rem)] overflow-x-hidden px-0 py-0"
                 : "mx-auto max-w-[1100px] px-4 py-8",
           )}
         >

@@ -5,6 +5,7 @@ from typing import Any
 from app.config import get_settings
 from app.memory.episodic import episodic_memory
 from app.memory.semantic import semantic_memory
+from app.utils.security import redact_sensitive
 
 
 class MemoryService:
@@ -20,7 +21,7 @@ class MemoryService:
     def store_memory(self, content: str, **kwargs: Any) -> str:
         if get_settings().memory_storage_mode == "cloud":
             raise RuntimeError("Cloud memory mode is not enabled in this academic deployment.")
-        return self.semantic.store_memory(content, **kwargs)
+        return self.semantic.store_memory(redact_sensitive(content), **kwargs)
 
     def retrieve_memory(self, memory_id: str) -> dict[str, Any] | None:
         return semantic_memory.retrieve_memory(memory_id)
@@ -38,15 +39,31 @@ class MemoryService:
         user_request: str,
         session_id: str = "",
     ) -> dict[str, Any]:
-        episodic = episodic_memory.recent_context(project_id, limit=15)
-        semantic = semantic_memory.search_semantic_memory(
-            user_request or "software development plan architecture tests",
-            project_id=project_id,
-            n_results=6,
-        )
+        errors: list[str] = []
+        try:
+            episodic = episodic_memory.recent_context(project_id, limit=15)
+        except Exception as exc:  # noqa: BLE001
+            episodic = []
+            errors.append(f"episodic retrieval failed: {exc}")
+        try:
+            semantic = semantic_memory.search_semantic_memory(
+                user_request or "software development plan architecture tests",
+                project_id=project_id,
+                n_results=6,
+            )
+        except Exception as exc:  # noqa: BLE001
+            semantic = []
+            errors.append(f"semantic retrieval failed: {exc}")
+        semantic = [
+            item
+            for item in semantic
+            if not isinstance(item, dict)
+            or str((item.get("metadata") or {}).get("project_id") or project_id) == project_id
+        ]
         return {
             "episodic": episodic,
             "semantic": semantic,
+            "errors": [redact_sensitive(item) for item in errors],
         }
 
     def project_memory_view(self, project_id: str) -> dict[str, Any]:

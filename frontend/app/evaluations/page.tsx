@@ -41,7 +41,7 @@ export default function EvaluationsPage() {
                   {run.id}
                 </Link>
                 <div className="flex gap-2">
-                  {run.demo_mode ? <Badge tone="demo">DEMO RUN</Badge> : <Badge tone="ok">REAL RUN</Badge>}
+                  <Badge tone="neutral">{run.status}</Badge>
                   <Badge tone={!latest ? "neutral" : latest.status === "PASS" ? "ok" : "bad"}>{latest?.status || "PENDING"}</Badge>
                 </div>
               </div>

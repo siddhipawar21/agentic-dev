@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 43123",
     "lint": "next lint",
-    "test": "npx --yes tsx lib/voice-commands.test.ts"
+    "test": "npx --yes tsx lib/voice-commands.test.ts && npx --yes tsx lib/run-progress.test.ts && npx --yes tsx lib/api-error.test.ts && npx --yes tsx lib/plan-approval.test.ts && npx --yes tsx lib/preview-target.test.ts && npx --yes tsx lib/provider-status.test.ts"
   },
   "dependencies": {
     "@designcodeio/threeui": "^1.2.0",

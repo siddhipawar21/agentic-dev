@@ -8,6 +8,15 @@ export type Project = {
   evaluation_criteria: string;
   max_iterations: number;
   created_at: string;
+  updated_at?: string | null;
+  archived_at?: string | null;
+  pinned?: boolean;
+  source_project_id?: string;
+  file_count?: number;
+  run_count?: number;
+  latest_run_id?: string;
+  latest_run_status?: string;
+  latest_run_phase?: string;
 };
 
 export type WorkflowRun = {
@@ -18,7 +27,7 @@ export type WorkflowRun = {
   phase?: string;
   plan?: Record<string, unknown> | null;
   plan_approved?: boolean;
-  demo_mode: boolean;
+  demo_mode?: boolean;
   demo_scenario?: string;
   iteration_count: number;
   max_iterations: number;
@@ -27,6 +36,13 @@ export type WorkflowRun = {
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
+  cancel_requested?: boolean;
+  current_operation?: string;
+  latest_diagnostic?: string;
+  last_progress_at?: string | null;
+  updated_at?: string | null;
+  stage_attempt?: number;
+  cancellation_state?: string;
 };
 
 export type AgentEvent = {
@@ -77,7 +93,6 @@ export type Stats = {
 
 export type Health = {
   status: string;
-  demo_mode: boolean;
   llm_configured: boolean;
   llm_message: string;
   version: string;
@@ -87,6 +102,12 @@ export type Health = {
   google_oauth_configured?: boolean;
   auth_required?: boolean;
   isolation_mode?: string;
+  backend_port?: number;
+  llm_provider?: string;
+  llm_model?: string;
+  provider_ready?: boolean;
+  configured_provider?: string;
+  configured_model?: string;
 };
 
 export type RuntimeStatus = {

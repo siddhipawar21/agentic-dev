@@ -16,12 +16,10 @@ function list(value: unknown): string[] {
 export function PlanApprovalOverlay({
   runId,
   plan,
-  demo,
   onApproved,
 }: {
   runId: string;
   plan: Plan | null;
-  demo?: boolean;
   onApproved?: () => void;
 }) {
   const [changes, setChanges] = useState("");
@@ -98,7 +96,7 @@ export function PlanApprovalOverlay({
           <p className="text-[11px] uppercase tracking-[0.16em] text-[#c87046]">Plan review</p>
           <h2 className="font-serif text-2xl tracking-tight">Awaiting human approval</h2>
         </div>
-        {demo ? <Badge tone="demo">DEMO / SIMULATED PLAN TEXT</Badge> : <Badge tone="ok">Live planner</Badge>}
+        <Badge tone="ok">Planner</Badge>
       </div>
       <div className="mt-4 grid gap-3 text-sm">
         {sections.map(([label, value]) => (

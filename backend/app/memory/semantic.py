@@ -1,30 +1,32 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-import chromadb
-from chromadb.api.models.Collection import Collection
-
 from app.config import get_settings
 from app.models.db import MemoryMetadata, get_db
+
+logger = logging.getLogger(__name__)
 
 
 class SemanticMemory:
     """ChromaDB vector memory for requirements, decisions, failures, and solutions."""
 
     def __init__(self) -> None:
-        settings = get_settings()
-        settings.chroma_dir.mkdir(parents=True, exist_ok=True)
-        self._client = chromadb.PersistentClient(path=str(settings.chroma_dir))
-        self._collection: Collection = self._client.get_or_create_collection(
-            name="project_semantic_memory",
-            metadata={"hnsw:space": "cosine"},
-        )
+        self._client = None
+        self._collection = None
 
-    def reopen(self) -> None:
-        """Re-open the on-disk Chroma collection after a process restart."""
+    def open(self) -> None:
+        """Open Chroma on first use. Importing this module does not."""
+        self._ensure()
+
+    def _ensure(self) -> None:
+        if self._collection is not None:
+            return
+        import chromadb
+
         settings = get_settings()
         settings.chroma_dir.mkdir(parents=True, exist_ok=True)
         self._client = chromadb.PersistentClient(path=str(settings.chroma_dir))
@@ -32,6 +34,12 @@ class SemanticMemory:
             name="project_semantic_memory",
             metadata={"hnsw:space": "cosine"},
         )
+
+    def reopen(self) -> None:
+        """Re-open the on-disk Chroma collection after a process restart."""
+        self._client = None
+        self._collection = None
+        self._ensure()
 
     def store_memory(
         self,
@@ -43,6 +51,7 @@ class SemanticMemory:
         memory_type: str = "general",
         extra: dict[str, Any] | None = None,
     ) -> str:
+        self._ensure()
         mem_id = uuid.uuid4().hex
         metadata: dict[str, Any] = {
             "project_id": project_id,
@@ -74,6 +83,7 @@ class SemanticMemory:
         return mem_id
 
     def retrieve_memory(self, memory_id: str) -> dict[str, Any] | None:
+        self._ensure()
         result = self._collection.get(ids=[memory_id], include=["documents", "metadatas"])
         if not result["ids"]:
             return None
@@ -93,6 +103,7 @@ class SemanticMemory:
         memory_type: str | None = None,
         n_results: int = 8,
     ) -> list[dict[str, Any]]:
+        self._ensure()
         where: dict[str, Any] | None = None
         clauses: list[dict[str, Any]] = []
         if project_id:
@@ -118,11 +129,19 @@ class SemanticMemory:
         try:
             result = self._collection.query(**kwargs)
         except Exception:
-            result = self._collection.query(
-                query_texts=[query],
-                n_results=n_results,
-                include=["documents", "metadatas", "distances"],
-            )
+            logger.warning("semantic memory query failed for project_id=%s", project_id or "")
+            if not project_id:
+                return []
+            try:
+                result = self._collection.query(
+                    query_texts=[query],
+                    n_results=n_results,
+                    where={"project_id": project_id},
+                    include=["documents", "metadatas", "distances"],
+                )
+            except Exception:
+                logger.warning("semantic memory query failed again for project_id=%s", project_id)
+                return []
 
         items: list[dict[str, Any]] = []
         ids = (result.get("ids") or [[]])[0]
@@ -141,9 +160,16 @@ class SemanticMemory:
                     "store": "chroma",
                 }
             )
+        if project_id:
+            items = [
+                item
+                for item in items
+                if str((item.get("metadata") or {}).get("project_id") or "") == project_id
+            ]
         return items
 
     def delete_memory(self, memory_id: str) -> bool:
+        self._ensure()
         self._collection.delete(ids=[memory_id])
         db = get_db()
         try:
@@ -156,6 +182,7 @@ class SemanticMemory:
         return True
 
     def list_by_project(self, project_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        self._ensure()
         result = self._collection.get(
             where={"project_id": project_id},
             include=["documents", "metadatas"],

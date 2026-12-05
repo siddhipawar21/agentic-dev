@@ -32,7 +32,7 @@ Dual-layer retrieve_for_agents() merges both for planner/coder/tester/reviewer.`
     title: "Evaluation harness",
     body: `EvaluationHarness composes SyntaxEvaluator, TestEvaluator, RequirementEvaluator, ReviewEvaluator, OverallEvaluator.
 Numeric scores are omitted (null → UI “Not measured”) unless an evaluator actually computes one.
-Demo LLM text is labeled DEMO / SIMULATED and is never mixed into harness metrics.`,
+The harness uses executed tests, files on disk, and the reviewer result. It does not invent a passing score.`,
   },
   api: {
     title: "API",
@@ -53,9 +53,8 @@ Routing examples: code/syntax → coder; tests → coder; requirements → plann
   },
   configuration: {
     title: "Configuration",
-    body: `Copy .env.example to .env. The process starts without keys.
-DEMO_MODE=true simulates LLM generations but still executes real pytest.
-When OPENAI_API_KEY is set and DEMO_MODE=false, LangChain ChatOpenAI is used.`,
+    body: `Copy .env.example to .env. The process starts without keys and reports that the provider is not configured.
+Set LLM_PROVIDER and the matching server-side API key. The planner, coder, and reviewer call that provider. A missing key stops the run.`,
   },
   security: {
     title: "Security",
@@ -65,7 +64,7 @@ When OPENAI_API_KEY is set and DEMO_MODE=false, LangChain ChatOpenAI is used.`,
     title: "Deployment",
     body: `Local: backend uvicorn on 18765, frontend next on 43123.
 Docker Compose builds both images and mounts volumes for sqlite, chroma, and generated_projects.
-Production should set APP_ENV=production, DEMO_MODE=false, and restrict CORS_ORIGINS.`,
+Production should set APP_ENV=production and restrict CORS_ORIGINS.`,
   },
 };
 

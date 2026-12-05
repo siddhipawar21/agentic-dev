@@ -36,6 +36,8 @@ export function normalizePhase(phase?: string | null, status?: string | null): s
   if (s === "awaiting_plan_approval") return "AWAITING_PLAN_APPROVAL";
   if (s === "completed") return "COMPLETED";
   if (s === "failed") return "FAILED";
+  if (s === "timed_out") return "TIMED_OUT";
+  if (s === "interrupted") return "INTERRUPTED";
   if (s === "cancelled") return "CANCELLED";
   if (s === "queued") return "RECEIVED";
   return "IDLE";
@@ -92,6 +94,7 @@ export function previewUnavailableCopy(phase?: string | null, status?: string | 
 export function agentPipelineStates(
   phase?: string | null,
   status?: string | null,
+  events: { agent?: string; event?: string; status?: string }[] = [],
 ): Record<"planner" | "coder" | "tester" | "reviewer" | "evaluation", AgentVisualState> {
   const p = normalizePhase(phase, status);
   const waiting = "WAITING" as const;
@@ -110,8 +113,76 @@ export function agentPipelineStates(
   };
 
   if (p === "IDLE") return base;
-  if (p === "FAILED") {
-    return { planner: done, coder: waiting, tester: waiting, reviewer: waiting, evaluation: failed };
+  const statusLower = (status || "").toLowerCase();
+  if (
+    p === "FAILED" ||
+    p === "TIMED_OUT" ||
+    p === "INTERRUPTED" ||
+    statusLower === "failed" ||
+    statusLower === "timed_out" ||
+    statusLower === "interrupted"
+  ) {
+    const names = ["planner", "coder", "tester", "reviewer", "evaluation"] as const;
+    const failedEvent = [...events].reverse().find((event) => {
+      const agentName = (event.agent || "").toLowerCase();
+      if (!names.includes(agentName as (typeof names)[number])) return false;
+      const statusName = (event.status || "").toUpperCase();
+      const label = (event.event || "").toLowerCase();
+      return (
+        statusName === "FAILED" ||
+        statusName === "FAIL" ||
+        label.includes("failed") ||
+        label.includes("timed_out") ||
+        label.includes("interrupted")
+      );
+    });
+    let agent = (failedEvent?.agent || "").toLowerCase();
+    let failedAt = names.indexOf(agent as (typeof names)[number]);
+    if (failedAt < 0) {
+      const anyFailed = [...events].reverse().find((event) => {
+        const label = (event.event || "").toLowerCase();
+        const statusName = (event.status || "").toUpperCase();
+        return (
+          statusName === "FAILED" ||
+          statusName === "FAIL" ||
+          label.includes("failed") ||
+          label.includes("timed_out") ||
+          label.includes("interrupted")
+        );
+      });
+      const lbl = (anyFailed?.event || "").toLowerCase();
+      if (lbl.includes("eval")) failedAt = 4;
+      else if (lbl.includes("review")) failedAt = 3;
+      else if (lbl.includes("test")) failedAt = 2;
+      else if (lbl.includes("coder") || lbl.includes("coding") || lbl.includes("file")) failedAt = 1;
+      else if (lbl.includes("plan")) failedAt = 0;
+    }
+    if (failedAt < 0) {
+      if (p.includes("EVAL")) failedAt = 4;
+      else if (p.includes("REVIEW")) failedAt = 3;
+      else if (p.includes("TEST")) failedAt = 2;
+      else if (p.includes("COD")) failedAt = 1;
+      else if (p.includes("PLAN")) failedAt = 0;
+    }
+    if (failedAt < 0) {
+      const lastActive = [...events].reverse().find((event) => {
+        const a = (event.agent || "").toLowerCase();
+        return names.includes(a as (typeof names)[number]);
+      });
+      if (lastActive?.agent) {
+        failedAt = names.indexOf(lastActive.agent.toLowerCase() as (typeof names)[number]);
+      }
+    }
+    if (failedAt < 0) {
+      failedAt = 0;
+    }
+    return {
+      planner: failedAt === 0 ? failed : done,
+      coder: failedAt === 1 ? failed : failedAt > 1 ? done : waiting,
+      tester: failedAt === 2 ? failed : failedAt > 2 ? done : waiting,
+      reviewer: failedAt === 3 ? failed : failedAt > 3 ? done : waiting,
+      evaluation: failedAt === 4 ? failed : waiting,
+    };
   }
 
   const order: Array<typeof p> = [
@@ -144,6 +215,10 @@ export function agentPipelineStates(
   let reviewer: AgentVisualState = waiting;
   let evaluation: AgentVisualState = waiting;
 
+  if (p === "REEXECUTING") {
+    return { planner: done, coder: running, tester: waiting, reviewer: waiting, evaluation: waiting };
+  }
+
   if (p === "PLANNING" || p === "RECEIVED" || p === "MEMORY_RETRIEVED") planner = running;
   else if (idx >= order.indexOf("AWAITING_PLAN_APPROVAL")) planner = done;
 
@@ -160,6 +235,15 @@ export function agentPipelineStates(
 
   if (p === "REVIEWING") reviewer = running;
   else if (idx >= order.indexOf("REVIEWED")) reviewer = done;
+
+  const reviewerRan = events.some((event) => {
+    const agent = (event.agent || "").toLowerCase();
+    const name = (event.event || "").toLowerCase();
+    return agent === "reviewer" || name.startsWith("review");
+  });
+  if ((p === "EVALUATING" || p === "EVALUATION_FAILED" || p === "FEEDBACK_GENERATED") && !reviewerRan) {
+    reviewer = waiting;
+  }
 
   if (p === "EVALUATING") evaluation = running;
   else if (p === "EVALUATION_FAILED") evaluation = failed;

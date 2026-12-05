@@ -74,7 +74,8 @@ def test_plan_preview_endpoint(client):
     assert body["plan"].get("apis")
     assert body["plan"].get("backend")
     assert body["identity"][0] == "PLAN"
-    assert body["demo_mode"] is True
+    assert body["provider"] == "openrouter"
+    assert "demo_mode" not in body
 
 
 def test_memory_status_is_local(client):
@@ -97,7 +98,6 @@ def test_creation_tools_are_inactive_without_keys(client):
     assert gen.json()["results"][0]["ok"] is False
 
 
-def test_demo_student_template(client):
+def test_student_template_endpoint_is_gone(client):
     res = client.post("/api/projects/demo/student-api")
-    assert res.status_code == 200
-    assert res.json()["name"] == "Student Management API"
+    assert res.status_code == 404

@@ -1,13 +1,25 @@
 def test_health_starts_without_api_key(client):
-    res = client.get("/health")
-    assert res.status_code == 200
-    body = res.json()
-    assert body["status"] == "ok"
-    assert body["demo_mode"] is True
-    assert body["llm_configured"] is False
-    assert body["memory_storage_mode"] == "local"
-    assert body["sqlite_connected"] is True
-    assert "not configured" in body["llm_message"].lower() or "DEMO" in body["llm_message"]
+    for endpoint in ("/health", "/api/health"):
+        res = client.get(endpoint)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "ok"
+        assert "demo_mode" not in body
+        assert body["llm_configured"] is True
+        assert body["provider_ready"] is True
+        assert body["llm_provider"] == "openrouter"
+        assert body["llm_model"] == "openrouter/free"
+        assert body["configured_provider"] == "openrouter"
+        assert body["configured_model"] == "openrouter/free"
+        assert body["memory_storage_mode"] == "local"
+        assert body["sqlite_connected"] is True
+
+    integ = client.get("/api/integrations")
+    assert integ.status_code == 200
+    llm = integ.json()["llm"]
+    assert llm["provider"] == "openrouter"
+    assert llm["model"] == "openrouter/free"
+    assert llm["configured"] is True
 
 
 def test_invalid_project_rejected(client):
